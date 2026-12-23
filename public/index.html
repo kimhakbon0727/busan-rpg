@@ -104,7 +104,7 @@ $('#all').onclick=()=>{overview=!overview;path=[];$('#card').style.display='none
 $('#menu').onclick=()=>{const l=$('#list');if(l.style.display==='block'){l.style.display='none';return}
  l.innerHTML='';for(const p of places){const b=document.createElement('button');b.innerHTML=`<span>${p.e} ${p.n} <small>${p.gu}</small></span><span>${got.has(p.n)?'✅':''}</span>`;
  b.onclick=()=>{overview=false;$('#all').textContent='🗺️ 전체';l.style.display='none';$('#card').style.display='none';near=null;path=findPath(me.x,me.y,p.x,p.y)};l.appendChild(b)}l.style.display='block'};
-function tap(e){if(!inside&&R){$('#list').style.display=$('#card').style.display='none';const h=hit(e,M3,40,0);if(h){overview=false;$('#all').textContent='🗺️ 전체';path=findPath(me.x,me.y,h[0],h[1])}return}if(inside&&indoor&&R){$('#list').style.display=$('#card').style.display='none';const h=hit(e);if(h)path=[h];return}$('#list').style.display='none';$('#card').style.display='none';if(overview){const x=e.clientX/cam.z+cam.x,y=e.clientY/cam.z+cam.y;overview=false;$('#all').textContent='🗺️ 전체';path=findPath(me.x,me.y,x,y);return}if(inside){if(!wide)path=[[e.clientX/cam.z+cam.x,e.clientY/cam.z+cam.y]];return}path=findPath(me.x,me.y,e.clientX/cam.z+cam.x,e.clientY/cam.z+cam.y)}
+function tap(e){if(!inside&&R){$('#list').style.display=$('#card').style.display='none';const h=hit(e,M3,40,0);if(h){overview=false;$('#all').textContent='🗺️ 전체';path=findPath(me.x,me.y,h[0],h[1])}return}if(inside&&R){$('#list').style.display=$('#card').style.display='none';const h=hit(e);if(h)path=[h];return}$('#list').style.display='none';$('#card').style.display='none';if(overview){const x=e.clientX/cam.z+cam.x,y=e.clientY/cam.z+cam.y;overview=false;$('#all').textContent='🗺️ 전체';path=findPath(me.x,me.y,x,y);return}if(inside){if(!wide)path=[[e.clientX/cam.z+cam.x,e.clientY/cam.z+cam.y]];return}path=findPath(me.x,me.y,e.clientX/cam.z+cam.x,e.clientY/cam.z+cam.y)}
 c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);tap(e)});
 let last=0;c.addEventListener('pointermove',e=>{if(e.buttons&&!overview&&!wide&&e.timeStamp-last>120){last=e.timeStamp;tap(e)}});
 const map={ArrowUp:'u',KeyW:'u',ArrowDown:'d',KeyS:'d',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r'};
@@ -170,8 +170,11 @@ const stalls=[real('기장손칼국수','🍜','서면시장 기장손칼국수'
 let indoor=false;
 let live=null,page=0;
 const icon=t=>[[/국수|면/,'🍜'],[/국밥|탕|찌개|한식|백반/,'🍲'],[/분식|김밥/,'🍢'],[/카페|커피|빵|제과/,'☕'],[/고기|육|곱창/,'🍖'],[/수산|횟집|생선/,'🐟'],[/채소|과일|청과/,'🥬'],[/의류|옷|신발/,'👕']].find(([r])=>r.test(t))?.[1]||'🏪';
+// 위에서 보는 3D: 4칸씩 엇갈린 골목 배치
+const lay=(o,i)=>R?{...o,x:350+(i%4)*430+((i>>2)%2)*140,y:220+(i>>2)*300}:o;
+const blocked=(x,y)=>!!R&&signs.some(s=>Math.abs(x-s.x)<85&&y>s.y-170&&y<s.y-45);
 function showPage(){const list=live.slice(page*16,page*16+16);seen=null;path=[];
- signs=list.map((v,i)=>({x:200+(i>>1)*230+(i%2)*100,y:i%2?610:455,top:!(i%2),e:icon(v.type+v.name),label:v.name.length>8?v.name.slice(0,8)+'…':v.name,n:v.name,t:`${v.type} · ${v.address}. 공공데이터 기준이며 화면 속 위치는 실제와 달라요.`,q:(town?'부산 '+town.name:'서면시장')+' '+v.name,v}))}
+ signs=list.map((v,i)=>({x:200+(i>>1)*230+(i%2)*100,y:i%2?610:455,top:!(i%2),e:icon(v.type+v.name),label:v.name.length>8?v.name.slice(0,8)+'…':v.name,n:v.name,t:`${v.type} · ${v.address}. 공공데이터 기준이며 화면 속 위치는 실제와 달라요.`,q:(town?'부산 '+town.name:'서면시장')+' '+v.name,v})).map(lay)}
 async function loadStores(){
  try{const r=await fetch('/api/stores'),d=await r.json();if(!r.ok)throw new Error(d.error);
   if(!d.stores.length)throw new Error('조회된 가게가 없어요');
@@ -179,7 +182,7 @@ async function loadStores(){
  catch(e){if(indoor)show('가게 정보를 못 불러왔어요',`예시 화면을 보여드려요. (${e.message})`,'계속 걷기')}
 }
 function enterMarket(){town=null;live=null;loadStores();indoor=true;wide=false;me.x=90;me.y=540;path=[];keys={};seen=null;$('#wide').textContent='🔭 전경 보기';$('#back').textContent='← 시장 밖으로';
- signs=stalls.map(([e,n,d,q],i)=>({q,x:300+(i>>1)*420+(i%2)*150,y:i%2?610:455,n:`${e} ${n}`,t:d||'실제 가게가 아닌 자리 채우기용 예시예요.',e,label:n,top:!(i%2)}))}
+ signs=stalls.map(([e,n,d,q],i)=>({q,x:300+(i>>1)*420+(i%2)*150,y:i%2?610:455,n:`${e} ${n}`,t:d||'실제 가게가 아닌 자리 채우기용 예시예요.',e,label:n,top:!(i%2)})).map(lay)}
 function leaveMarket(){$('#back').textContent='← 부산 지도';indoor=false;if(town){town=null;inside=false;live=null;path=[];keys={};$('#top').style.display='flex';$('#scene').style.display='none'}else load(here,450)}
 // ---------- 구·동별 가게 ----------
 let town=null;
@@ -232,23 +235,24 @@ function load(p,x){
   {x:1380,y:500,n:'🚇 지하철 입구',t:'도시철도 1호선 부산역이에요.'},
   {x:1620,y:600,n:'🚕 택시 승강장',t:'어디로 갈까요?'},
   {x:300,y:600,n:'🏮 차이나타운 방향',t:'길 건너 초량에 차이나타운이 있어요.'}
- ]:p.sp.map((n,i)=>({x:450+i*550,y:520,n:'📍 '+n,t:`${p.n}에서 둘러볼 곳이에요.`,label:n}));
+ ]:p.sp.map((n,i)=>({x:450+i*550,y:520,n:'📍 '+n,t:`${p.n}에서 둘러볼 곳이에요.`,label:n,y:R?[330,800,450][i%3]:520}));
 }
 function enter(p){mapPos={x:me.x,y:me.y};inside=true;wide=false;load(p,1000);if(p.bg==='station')me.y=540;$('#top').style.display='none';$('#scene').style.display='flex';$('#list').style.display='none';$('#wide').textContent='🔭 전경 보기'}
 $('#back').onclick=()=>{if(indoor){leaveMarket();$('#card').style.display='none';return}inside=false;me.x=here.x;me.y=here.y;near=here;path=[];keys={};$('#top').style.display='flex';$('#scene').style.display='none';$('#card').style.display='none'};
 $('#wide').onclick=()=>{wide=!wide;path=[];$('#card').style.display='none';$('#wide').textContent=wide?'🚶 걷기 화면':'🔭 전경 보기'};
 function updateScene(dt){
+ const ox=me.x,oy=me.y;
  const sp=280*dt;let dx=(keys.r?1:0)-(keys.l?1:0),dy=(keys.d?1:0)-(keys.u?1:0),moved=false;
- if(indoor&&R){dx=(keys.u?1:0)-(keys.d?1:0);dy=(keys.r?1:0)-(keys.l?1:0)}
  if(dx||dy){const n=Math.hypot(dx,dy);me.x+=dx*sp/n;me.y+=dy*sp/n;moved=true}
  else if(path.length){const[tx,ty]=path[0],d=Math.hypot(tx-me.x,ty-me.y);dx=tx-me.x;
   if(d<=sp){me.x=tx;me.y=ty;path.shift()}else{me.x+=(tx-me.x)/d*sp;me.y+=(ty-me.y)/d*sp}moved=true}
+ if(moved&&blocked(me.x,me.y)){if(!blocked(ox,me.y))me.x=ox;else if(!blocked(me.x,oy))me.y=oy;else{me.x=ox;me.y=oy}path=[]}
  // 화면 끝까지 가면 옆 동네로
  if(indoor&&town&&town.dongs&&moved&&dx>0&&me.x>=SW-40&&live.length>=town.total&&page>=Math.ceil(live.length/16)-1){nextDong();return}
  if(indoor&&live&&moved){const last=Math.ceil(live.length/16)-1;if(me.x>=SW-40&&dx>0&&page<last){page++;me.x=80;showPage();more();return}if(me.x<=40&&dx<0&&page>0){page--;me.x=SW-80;showPage();return}}
  if(!indoor&&moved&&me.x<=40&&dx<0){const k=keys;load(near2(here,-1),SW-80);keys=k;return}
  if(!indoor&&moved&&me.x>=SW-40&&dx>0){const k=keys;load(near2(here,1),80);keys=k;return}
- me.x=Math.max(30,Math.min(SW-30,me.x));me.y=Math.max(430,Math.min(640,me.y));
+ me.x=Math.max(30,Math.min(SW-30,me.x));me.y=R?Math.max(60,Math.min(1250,me.y)):Math.max(430,Math.min(640,me.y));
  if(moved){me.step+=dt*12;if(dx)me.dir=dx>0?1:-1}
  const p=signs.find(p=>Math.hypot(p.x-me.x,p.y-me.y)<55)||null;
  if(p!==seen&&!path.length){seen=p;if(p){keys={};show(p.n,p.t,'계속 걷기')
@@ -320,22 +324,24 @@ const X=x=>x/50,Z=y=>(y-530)/50;
 function box(p,w,h,d,col,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:col}));m.position.set(x,y,z);p.add(m);return m}
 function board(p,s,w,x,y,z){const cv=document.createElement('canvas');cv.width=512;cv.height=128;const k=cv.getContext('2d');k.fillStyle='#1d2b3a';k.fillRect(0,0,512,128);k.fillStyle='#fff';k.font='bold 56px system-ui';k.textAlign='center';k.textBaseline='middle';k.fillText(s,256,68,490);
  const m=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv)}));m.scale.set(w,w/4,1);m.position.set(x,y,z);p.add(m)}
-if(R){S3=new THREE.Scene();S3.background=new THREE.Color('#bfe3f7');S3.fog=new THREE.Fog('#bfe3f7',20,55);C3=new THREE.PerspectiveCamera(65,1,.1,100);
+if(R){S3=new THREE.Scene();S3.background=new THREE.Color('#bfe3f7');C3=new THREE.PerspectiveCamera(65,1,.1,100);
  S3.add(new THREE.HemisphereLight('#fff','#776655',1));
- box(S3,80,.2,7,'#cfc6b8',20,-.1,0);box(S3,80,.2,30,'#8a8f98',20,-.3,0);
+ box(S3,120,.2,90,'#d9d2c5',20,-.1,13);
  man=new THREE.Group();box(man,.5,.7,.6,'#e5484d',0,1,0);box(man,.45,.45,.45,'#ffd9b3',0,1.6,0);box(man,.5,.15,.5,'#3b2a20',0,1.88,0);box(man,.2,.65,.2,'#2f3b52',0,.32,-.18);box(man,.2,.65,.2,'#2f3b52',0,.32,.18);S3.add(man)}
 function build(){if(shops){S3.remove(shops);shops.traverse(o=>{if(o.material){o.material.map&&o.material.map.dispose();o.material.dispose()}o.geometry&&o.isMesh&&o.geometry.dispose()})}
  shops=new THREE.Group();S3.add(shops);drawn=signs;
- signs.forEach((s,i)=>{const side=s.top?-1:1,x=X(s.x),h=3+(i*7)%3;
-  box(shops,3.6,h,2,['#f6efe2','#e8d5c4','#d9e4ec','#efe3d0'][i%4],x,h/2,side*4.5);
-  box(shops,3.4,.25,.8,['#e5484d','#2f7d5b','#3b6fa8','#f0772f'][i%4],x,2.3,side*3.2);
-  box(shops,1,1.7,.1,'#5a3b2a',x-.8,.85,side*3.47);box(shops,1.4,1,.1,'#7fb0d4',x+.8,1.3,side*3.47);
-  board(shops,`${s.e} ${s.label}`,3.2,x,2.9,side*3);
-  box(shops,.3,.3,.3,'#ffd54a',x,.2,Z(s.y))})}
+ signs.forEach((s,i)=>{const x=X(s.x),z=Z(s.y)-2.1,col=['#e5484d','#2f7d5b','#3b6fa8','#f0772f'][i%4];
+  box(shops,3.3,1,2.3,'#f6efe2',x,.5,z);box(shops,3.5,.25,2.5,col,x,1.12,z);box(shops,.9,.7,.1,'#5a3b2a',x,.35,z+1.2);
+  board(shops,s.label?`${s.e||'📍'} ${s.label}`:s.n,3.8,x,1.9,z);
+  box(shops,.4,.1,.4,'#ffd54a',x,.05,Z(s.y))});
+ for(const y of[220,520,820,1120])box(shops,44,.02,1.8,'#bdb4a4',20,0,Z(y)+.3);
+ for(const x of[140,570,1000,1430,1860])box(shops,1.4,.02,21,'#bdb4a4',X(x),.01,3);
+ for(let x=2;x<40;x+=5.6)for(const z of[-10.5,15.5]){box(shops,.25,.8,.25,'#8d5a3b',x,.4,z);box(shops,1.1,1,1.1,'#4f9a55',x,1.2,z)}
+ if(!indoor){board(shops,`${here.e} ${here.n}`,6,20,1,-11);board(shops,'◀ '+near2(here,-1).n,3.5,2.5,.8,Z(1000));board(shops,near2(here,1).n+' ▶',3.5,37.5,.8,Z(1000))}}
 function draw3(){if(drawn!==signs)build();
  fit(C3);
  man.position.set(X(me.x),Math.abs(Math.sin(me.step))*.08,Z(me.y));
- C3.position.set(X(me.x)-5,3.6,Z(me.y)*.4);C3.lookAt(X(me.x)+5,1,Z(me.y)*.4);R.render(S3,C3)}
+ const k=Math.max(1,1/C3.aspect);const cx=Math.max(9,Math.min(31,X(me.x)));C3.position.set(cx,15*k,Z(me.y)+6*k);C3.lookAt(cx,0,Z(me.y)-.5);R.render(S3,C3)}
 function hit(e,cam=C3,k=50,off=530){const r=new THREE.Raycaster();r.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);
  const v=r.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());return v&&[v.x*k,v.z*k+off]}
 function fit(cam){const a=innerWidth/innerHeight;if(R.w!==innerWidth||R.h!==innerHeight){R.w=innerWidth;R.h=innerHeight;R.setSize(R.w,R.h)}if(cam.aspect!==a){cam.aspect=a;cam.updateProjectionMatrix()}}
@@ -356,10 +362,10 @@ function drawMap3(t){fit(M3);const x=me.x/40,z=me.y/40;
  marks.forEach((m,i)=>m.material.color.set(got.has(places[i].n)?'#ffd54a':'#fff'));
  hero3.position.set(x,Math.abs(Math.sin(me.step))*.1,z);hero3.rotation.y=me.dir>0?0:Math.PI;
  goal.visible=!!path.length;if(path.length){const[a,b]=path.at(-1);goal.position.set(a/40,.6+Math.sin(t/150)*.15,b/40);goal.rotation.y=t/300}
- if(overview){const h=Math.max(45,62/M3.aspect)/1.04;M3.position.set(30,h*.92,22+h*.45);M3.lookAt(30,0,23)}
- else{const k=Math.max(1,.9/M3.aspect);M3.position.set(x,11*k,z+10*k);M3.lookAt(x,0,z-1)}
+ if(overview){const h=Math.max(45,62/M3.aspect)/1.04;M3.position.set(30,h,23+h*.12);M3.lookAt(30,0,23)}
+ else{const k=Math.max(1,.9/M3.aspect);M3.position.set(x,17*k,z+5*k);M3.lookAt(x,0,z-1)}
  R.render(MS,M3)}
-let prevT=0;function loop(t){const dt=Math.min(.05,(t-prevT)/1000);prevT=t;if(inside){updateScene(dt);drawScene(t)}else{update(dt);draw(t)}const on=!!(R&&(!inside||indoor));$('#c3').style.display=on?'block':'none';$('#wide').style.display=on?'none':'';if(on){inside?draw3():drawMap3(t)}requestAnimationFrame(loop)}
+let prevT=0;function loop(t){const dt=Math.min(.05,(t-prevT)/1000);prevT=t;if(inside){updateScene(dt);drawScene(t)}else{update(dt);draw(t)}const on=!!R;$('#c3').style.display=on?'block':'none';$('#wide').style.display=on?'none':'';if(on){inside?draw3():drawMap3(t)}requestAnimationFrame(loop)}
 hud();show('🌊 부산 한 바퀴','가고 싶은 곳을 터치하거나 방향키로 걸어 보세요. 부산 16개 구·군의 동네 25곳이 있어요.','출발하기');
 requestAnimationFrame(loop);
 </script>
