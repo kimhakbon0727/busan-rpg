@@ -2,6 +2,19 @@
 const API = 'https://apis.data.go.kr/B553077/api/open/sdsc2/storeListInRadius';
 const MARKET = { cx: 129.0597, cy: 35.1556, radius: 300, address: /서면로 56(?!\d)/ }; // 서면시장 (대략적인 좌표)
 
+// 공공데이터 서버 연결 실패(5xx, 522 등)는 최대 3번 시도
+async function retry(url) {
+  for (let i = 1; ; i++) {
+    try {
+      const r = await fetch(url);
+      if (r.status < 500 || i === 3) return r;
+    } catch (e) {
+      if (i === 3) throw e;
+    }
+    await new Promise(done => setTimeout(done, i * 700));
+  }
+}
+
 export async function onRequestGet({ env, request }) {
   const json = (body, status = 200, cache = 'no-store') =>
     new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': cache } });
@@ -9,10 +22,10 @@ export async function onRequestGet({ env, request }) {
   const p = new URL(request.url).searchParams;
   const gu = p.get('gu'), dong = p.get('dong'), no = p.get('page') || '1';
   const call = async (path, params) => {
-    const r = await fetch(`${API.replace('storeListInRadius', path)}?${new URLSearchParams({ serviceKey: env.DATA_GO_KR_KEY, type: 'json', ...params })}`);
+    const r = await retry(`${API.replace('storeListInRadius', path)}?${new URLSearchParams({ serviceKey: env.DATA_GO_KR_KEY, type: 'json', ...params })}`);
     const text = await r.text();
     let data;
-    try { data = JSON.parse(text); } catch { throw new Error(`API 응답 오류 (${r.status}): ${text.slice(0, 200)}`); }
+    try { data = JSON.parse(text); } catch { throw new Error(r.status >= 500 ? `공공데이터 서버가 응답하지 않아요. 잠시 후 다시 눌러 주세요. (${r.status})` : `API 응답 오류 (${r.status}): ${text.slice(0, 200)}`); }
     if (data.header?.resultCode === '03') return {}; // 데이터 없음
     if (data.header?.resultCode !== '00') throw new Error(data.header?.resultMsg || 'API 오류');
     return data.body || {};
@@ -38,10 +51,10 @@ export async function onRequestGet({ env, request }) {
     let items = [];
     for (let page = 1; page <= 5; page++) {
       const q = new URLSearchParams({ serviceKey: env.DATA_GO_KR_KEY, type: 'json', pageNo: page, numOfRows: 1000, cx: MARKET.cx, cy: MARKET.cy, radius: MARKET.radius });
-      const r = await fetch(`${API}?${q}`);
+      const r = await retry(`${API}?${q}`);
       const text = await r.text();
       let data;
-      try { data = JSON.parse(text); } catch { throw new Error(`API 응답 오류 (${r.status}): ${text.slice(0, 200)}`); }
+      try { data = JSON.parse(text); } catch { throw new Error(r.status >= 500 ? `공공데이터 서버가 응답하지 않아요. 잠시 후 다시 눌러 주세요. (${r.status})` : `API 응답 오류 (${r.status}): ${text.slice(0, 200)}`); }
       if (data.header?.resultCode !== '00') throw new Error(data.header?.resultMsg || 'API 오류');
       items = items.concat(data.body?.items || []);
       if (items.length >= (data.body?.totalCount || 0)) break;
