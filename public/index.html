@@ -174,7 +174,7 @@ const icon=t=>[[/국수|면/,'🍜'],[/국밥|탕|찌개|한식|백반/,'🍲'],
 const lay=(o,i)=>R?{...o,x:350+(i%4)*430+((i>>2)%2)*140,y:220+(i>>2)*300}:o;
 const blocked=(x,y)=>!!R&&signs.some(s=>Math.abs(x-s.x)<85&&y>s.y-170&&y<s.y-45);
 function showPage(){const list=live.slice(page*16,page*16+16);seen=null;path=[];
- signs=list.map((v,i)=>({x:200+(i>>1)*230+(i%2)*100,y:i%2?610:455,top:!(i%2),e:icon(v.type+v.name),label:v.name.length>8?v.name.slice(0,8)+'…':v.name,n:v.name,t:`${v.type} · ${v.address}. 공공데이터 기준이며 화면 속 위치는 실제와 달라요.`,q:(town?'부산 '+town.name:'서면시장')+' '+v.name,v})).map(lay)}
+ signs=list.map((v,i)=>({x:200+(i>>1)*230+(i%2)*100,y:i%2?610:455,top:!(i%2),e:icon(v.type+v.name),label:v.name,n:v.name,t:`${v.type} · ${v.address}. 공공데이터 기준이며 화면 속 위치는 실제와 달라요.`,q:(town?'부산 '+town.name:'서면시장')+' '+v.name,v})).map(lay)}
 async function loadStores(){
  try{const r=await fetch('/api/stores'),d=await r.json();if(!r.ok)throw new Error(d.error);
   if(!d.stores.length)throw new Error('조회된 가게가 없어요');
@@ -322,8 +322,12 @@ let R=null,S3,C3,man,shops,drawn;
 try{R=new THREE.WebGLRenderer({canvas:$('#c3'),antialias:true})}catch(e){}
 const X=x=>x/50,Z=y=>(y-530)/50;
 function box(p,w,h,d,col,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:col}));m.position.set(x,y,z);p.add(m);return m}
-function board(p,s,w,x,y,z){const cv=document.createElement('canvas');cv.width=512;cv.height=128;const k=cv.getContext('2d');k.fillStyle='#1d2b3a';k.fillRect(0,0,512,128);k.fillStyle='#fff';k.font='bold 56px system-ui';k.textAlign='center';k.textBaseline='middle';k.fillText(s,256,68,490);
- const m=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv)}));m.scale.set(w,w/4,1);m.position.set(x,y,z);p.add(m)}
+function board(p,s,w,x,y,z){const cv=document.createElement('canvas'),k=cv.getContext('2d'),font='bold 72px system-ui,sans-serif';
+ const ch=Array.from(s),lines=[];for(let i=0;i<ch.length;i+=11)lines.push(ch.slice(i,i+11).join('').trim());
+ k.font=font;cv.width=Math.ceil(Math.max(...lines.map(l=>k.measureText(l).width)))+48;cv.height=lines.length*88+28;
+ k.fillStyle='#1d2b3a';k.fillRect(0,0,cv.width,cv.height);k.fillStyle='#fff';k.font=font;k.textAlign='center';k.textBaseline='middle';lines.forEach((l,i)=>k.fillText(l,cv.width/2,58+i*88));
+ const tex=new THREE.CanvasTexture(cv);tex.minFilter=THREE.LinearFilter;tex.generateMipmaps=false;
+ const m=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,fog:false}));const u=w/540;m.scale.set(cv.width*u,cv.height*u,1);m.position.set(x,y,z);p.add(m)}
 if(R){S3=new THREE.Scene();S3.background=new THREE.Color('#bfe3f7');C3=new THREE.PerspectiveCamera(65,1,.1,100);
  S3.add(new THREE.HemisphereLight('#fff','#776655',1));
  box(S3,120,.2,90,'#d9d2c5',20,-.1,13);
@@ -344,7 +348,7 @@ function draw3(){if(drawn!==signs)build();
  const k=Math.max(1,1/C3.aspect);const cx=Math.max(9,Math.min(31,X(me.x)));C3.position.set(cx,15*k,Z(me.y)+6*k);C3.lookAt(cx,0,Z(me.y)-.5);R.render(S3,C3)}
 function hit(e,cam=C3,k=50,off=530){const r=new THREE.Raycaster();r.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);
  const v=r.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());return v&&[v.x*k,v.z*k+off]}
-function fit(cam){const a=innerWidth/innerHeight;if(R.w!==innerWidth||R.h!==innerHeight){R.w=innerWidth;R.h=innerHeight;R.setSize(R.w,R.h)}if(cam.aspect!==a){cam.aspect=a;cam.updateProjectionMatrix()}}
+function fit(cam){const a=innerWidth/innerHeight;if(R.w!==innerWidth||R.h!==innerHeight){R.w=innerWidth;R.h=innerHeight;R.setPixelRatio(Math.min(2,devicePixelRatio||1));R.setSize(R.w,R.h)}if(cam.aspect!==a){cam.aspect=a;cam.updateProjectionMatrix()}}
 // ---------- 3D 부산 지도 ----------
 let MS,M3,hero3,goal;const marks=[];
 if(R){MS=new THREE.Scene();MS.background=new THREE.Color('#bfe3f7');M3=new THREE.PerspectiveCamera(55,1,.1,500);MS.add(new THREE.HemisphereLight('#fff','#665544',1));
