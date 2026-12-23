@@ -31,7 +31,7 @@ export async function onRequestGet({ env, request }) {
     if (data.header?.resultCode !== '00') throw new Error(data.header?.resultMsg || 'API 오류');
     return data.body || {};
   };
-  const shape = s => ({ name: s.bizesNm, type: s.indsSclsNm || s.indsMclsNm || '', address: s.rdnmAdr || s.lnoAdr || '', floor: s.flrNo || '' });
+  const shape = s => ({ name: s.bizesNm, type: s.indsSclsNm || s.indsMclsNm || '', address: s.rdnmAdr || s.lnoAdr || '', floor: s.flrNo || '', lat: +s.lat || 0, lng: +s.lon || 0 });
   try {
     if (gu) { // 구·군의 행정동 목록
       if (!/^26\d{3}$/.test(gu)) return json({ error: '잘못된 구 코드' }, 400);
