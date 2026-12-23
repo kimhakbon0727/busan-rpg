@@ -2,11 +2,33 @@
 const API = 'https://apis.data.go.kr/B553077/api/open/sdsc2/storeListInRadius';
 const MARKET = { cx: 129.0597, cy: 35.1556, radius: 300, address: /서면로 56(?!\d)/ }; // 서면시장 (대략적인 좌표)
 
-export async function onRequestGet({ env }) {
+export async function onRequestGet({ env, request }) {
   const json = (body, status = 200, cache = 'no-store') =>
     new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': cache } });
   if (!env.DATA_GO_KR_KEY) return json({ error: '인증키가 설정되지 않았습니다.' }, 500);
+  const p = new URL(request.url).searchParams;
+  const gu = p.get('gu'), dong = p.get('dong'), no = p.get('page') || '1';
+  const call = async (path, params) => {
+    const r = await fetch(`${API.replace('storeListInRadius', path)}?${new URLSearchParams({ serviceKey: env.DATA_GO_KR_KEY, type: 'json', ...params })}`);
+    const text = await r.text();
+    let data;
+    try { data = JSON.parse(text); } catch { throw new Error(`API 응답 오류 (${r.status}): ${text.slice(0, 200)}`); }
+    if (data.header?.resultCode === '03') return {}; // 데이터 없음
+    if (data.header?.resultCode !== '00') throw new Error(data.header?.resultMsg || 'API 오류');
+    return data.body || {};
+  };
+  const shape = s => ({ name: s.bizesNm, type: s.indsSclsNm || s.indsMclsNm || '', address: s.rdnmAdr || s.lnoAdr || '', floor: s.flrNo || '' });
   try {
+    if (gu) { // 구·군의 행정동 목록
+      if (!/^26\d{3}$/.test(gu)) return json({ error: '잘못된 구 코드' }, 400);
+      const body = await call('baroApi', { resId: 'dong', catId: 'admi', signguCd: gu });
+      return json({ dongs: (body.items || []).map(d => ({ code: d.adongCd, name: d.adongNm })) }, 200, 'public, max-age=86400');
+    }
+    if (dong) { // 행정동의 가게, 1000곳씩
+      if (!/^26\d{6,8}$/.test(dong) || !/^\d{1,3}$/.test(no)) return json({ error: '잘못된 동 코드' }, 400);
+      const body = await call('storeListInDong', { divId: 'adongCd', key: dong, pageNo: no, numOfRows: 1000 });
+      return json({ stores: (body.items || []).map(shape), total: body.totalCount || 0 }, 200, 'public, max-age=86400');
+    }
     let items = [];
     for (let page = 1; page <= 5; page++) {
       const q = new URLSearchParams({ serviceKey: env.DATA_GO_KR_KEY, type: 'json', pageNo: page, numOfRows: 1000, cx: MARKET.cx, cy: MARKET.cy, radius: MARKET.radius });

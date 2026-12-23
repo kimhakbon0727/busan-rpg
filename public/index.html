@@ -25,7 +25,7 @@ button{pointer-events:auto;border:0;cursor:pointer;font:inherit;color:inherit}
 </head>
 <body>
 <canvas id="c" aria-label="부산 지도. 방향키나 터치로 캐릭터를 움직입니다."></canvas>
-<div id="top"><div class="chip" id="count"></div><button class="chip" id="all">🗺️ 전체</button><button class="chip" id="menu">📍 명소 목록</button></div>
+<div id="top"><div class="chip" id="count"></div><button class="chip" id="all">🗺️ 전체</button><button class="chip" id="town">🏘️ 동네 가게</button><button class="chip" id="menu">📍 명소 목록</button></div>
 <div id="list"></div>
 <div id="scene"><button class="chip" id="back">← 부산 지도</button><button class="chip" id="wide">🔭 전경 보기</button></div>
 <div id="card" role="dialog"><h2></h2><p></p><div id="more"></div><button></button></div>
@@ -168,21 +168,42 @@ let indoor=false;
 let live=null,page=0;
 const icon=t=>[[/국수|면/,'🍜'],[/국밥|탕|찌개|한식|백반/,'🍲'],[/분식|김밥/,'🍢'],[/카페|커피|빵|제과/,'☕'],[/고기|육|곱창/,'🍖'],[/수산|횟집|생선/,'🐟'],[/채소|과일|청과/,'🥬'],[/의류|옷|신발/,'👕']].find(([r])=>r.test(t))?.[1]||'🏪';
 function showPage(){const list=live.slice(page*16,page*16+16);seen=null;path=[];
- signs=list.map((v,i)=>({x:200+(i>>1)*230+(i%2)*100,y:i%2?610:455,top:!(i%2),e:icon(v.type+v.name),label:v.name.length>8?v.name.slice(0,8)+'…':v.name,n:v.name,t:`${v.type} · ${v.address}. 공공데이터 기준이며 화면 속 위치는 실제와 달라요.`,q:'서면시장 '+v.name}))}
+ signs=list.map((v,i)=>({x:200+(i>>1)*230+(i%2)*100,y:i%2?610:455,top:!(i%2),e:icon(v.type+v.name),label:v.name.length>8?v.name.slice(0,8)+'…':v.name,n:v.name,t:`${v.type} · ${v.address}. 공공데이터 기준이며 화면 속 위치는 실제와 달라요.`,q:(town?'부산 '+town.name:'서면시장')+' '+v.name,v}))}
 async function loadStores(){
  try{const r=await fetch('/api/stores'),d=await r.json();if(!r.ok)throw new Error(d.error);
   if(!d.stores.length)throw new Error('조회된 가게가 없어요');
   if(!indoor)return;live=d.stores;page=0;showPage();show('🏪 서면시장',`가게 ${live.length}곳을 불러왔어요.${live.length>16?' 오른쪽 끝으로 가면 다음 가게가 나와요.':''}`,'둘러보기')}
  catch(e){if(indoor)show('가게 정보를 못 불러왔어요',`예시 화면을 보여드려요. (${e.message})`,'계속 걷기')}
 }
-function enterMarket(){live=null;loadStores();indoor=true;wide=false;me.x=90;me.y=540;path=[];keys={};seen=null;$('#wide').textContent='🔭 전경 보기';$('#back').textContent='← 시장 밖으로';
+function enterMarket(){town=null;live=null;loadStores();indoor=true;wide=false;me.x=90;me.y=540;path=[];keys={};seen=null;$('#wide').textContent='🔭 전경 보기';$('#back').textContent='← 시장 밖으로';
  signs=stalls.map(([e,n,d,q],i)=>({q,x:300+(i>>1)*420+(i%2)*150,y:i%2?610:455,n:`${e} ${n}`,t:d||'실제 가게가 아닌 자리 채우기용 예시예요.',e,label:n,top:!(i%2)}))}
-function leaveMarket(){$('#back').textContent='← 부산 지도';load(here,450);indoor=false}
+function leaveMarket(){$('#back').textContent='← 부산 지도';indoor=false;if(town){town=null;inside=false;live=null;path=[];keys={};$('#top').style.display='flex';$('#scene').style.display='none'}else load(here,450)}
+// ---------- 구·동별 가게 ----------
+let town=null;
+const gus='중구 26110,서구 26140,동구 26170,영도구 26200,부산진구 26230,동래구 26260,남구 26290,북구 26320,해운대구 26350,사하구 26380,금정구 26410,강서구 26440,연제구 26470,수영구 26500,사상구 26530,기장군 26710'.split(',').map(s=>s.split(' '));
+async function api(q){const r=await fetch('/api/stores?'+q),d=await r.json();if(!r.ok)throw new Error(d.error);return d}
+function pick(title,items){const l=$('#list');l.innerHTML='';const h=document.createElement('button');h.textContent=title;h.style.fontWeight=700;l.appendChild(h);
+ for(const[label,fn]of items){const b=document.createElement('button');b.textContent=label;b.onclick=fn;l.appendChild(b)}l.style.display='block'}
+$('#town').onclick=()=>{$('#card').style.display='none';pick('구·군 선택',gus.map(([n,code])=>[n,()=>pickDong(n,code)]))};
+async function pickDong(gu,code){pick(gu+' 불러오는 중…',[]);
+ try{const d=await api('gu='+code);pick(gu+' 동 선택',d.dongs.map(x=>[x.name,()=>enterTown(gu,x)]))}catch(e){pick('동 목록을 못 불러왔어요: '+e.message,[])}}
+async function enterTown(gu,dong){pick(dong.name+' 불러오는 중…',[]);
+ try{const d=await api('dong='+dong.code);if(!d.stores.length)throw new Error('조회된 가게가 없어요');
+  town={name:gu+' '+dong.name,code:dong.code,total:d.total,next:2};live=d.stores;page=0;inside=indoor=true;wide=false;me.x=90;me.y=540;path=[];keys={};
+  $('#list').style.display=$('#top').style.display='none';$('#scene').style.display='flex';$('#back').textContent='← 부산 지도';showPage();
+  show('🏘️ '+town.name,`가게 ${town.total}곳. 오른쪽 끝으로 가면 다음 가게가 나와요.`,'둘러보기')
+ }catch(e){pick('가게를 못 불러왔어요: '+e.message,[])}}
+let busy=false;
+async function more(){const t=town;if(!t||busy||live.length>=t.total||page<Math.ceil(live.length/16)-2)return;busy=true;
+ try{const d=await api(`dong=${t.code}&page=${t.next}`);if(town===t){t.next++;live.push(...d.stores)}}catch(e){}busy=false}
+function visit(v){const i=icon(v.type+v.name);
+ show(`🔔 ${v.name}`,`딸랑~ 문을 열고 들어왔어요. ${v.type||'가게'}${v.floor?' · '+v.floor+'층':''} · ${v.address}`,'가게 나가기');
+ const d=document.createElement('div');d.textContent=`${i} ${i} ${i}\n🪑 🧍 🪴\n(상상으로 꾸민 내부예요. 실제 모습은 지도에서 확인하세요.)`;d.style.cssText='white-space:pre-line;text-align:center;font-size:14px;line-height:2.4;background:#f6efe2;border-radius:10px;padding:8px';$('#more').appendChild(d)}
 function drawMarket(t){
  rect(0,0,SW,2000,'#5b4636');rect(0,400,SW,260,'#cfc6b8');
  g.strokeStyle='#bcb2a2';g.lineWidth=2;for(let x=0;x<SW;x+=60){g.beginPath();g.moveTo(x,400);g.lineTo(x,660);g.stroke()}
  for(let x=0;x<SW;x+=200){rect(x,80,8,320,'#3e3025');g.fillStyle='#ffe9a8';g.beginPath();g.arc(x+100,150,16,0,7);g.fill();rect(x+98,80,4,56,'#222')}
- rect(760,50,480,66,'#b3332b');g.fillStyle='#fff';text('서면시장',1000,85,40);
+ rect(760,50,480,66,'#b3332b');g.fillStyle='#fff';text(town?town.name:'서면시장',1000,85,40);
  signs.forEach((s,i)=>{const y=s.top?250:662,x=s.x-90;
   rect(x,y+40,180,110,'#f6efe2');rect(x-8,y+10,196,36,['#e5484d','#2f7d5b','#3b6fa8','#f0772f'][i%4]);
   g.fillStyle='#fff';text(s.label,s.x,y+28,21);g.fillStyle='#000';for(let k=-1;k<=1;k++)text(s.e,s.x+k*52,y+100,36);rect(x,y+125,180,25,'#8d5a3b')});
@@ -207,13 +228,14 @@ function updateScene(dt){
  else if(path.length){const[tx,ty]=path[0],d=Math.hypot(tx-me.x,ty-me.y);dx=tx-me.x;
   if(d<=sp){me.x=tx;me.y=ty;path.shift()}else{me.x+=(tx-me.x)/d*sp;me.y+=(ty-me.y)/d*sp}moved=true}
  // 화면 끝까지 가면 옆 동네로
- if(indoor&&live&&moved){const last=Math.ceil(live.length/16)-1;if(me.x>=SW-40&&dx>0&&page<last){page++;me.x=80;showPage();return}if(me.x<=40&&dx<0&&page>0){page--;me.x=SW-80;showPage();return}}
+ if(indoor&&live&&moved){const last=Math.ceil(live.length/16)-1;if(me.x>=SW-40&&dx>0&&page<last){page++;me.x=80;showPage();more();return}if(me.x<=40&&dx<0&&page>0){page--;me.x=SW-80;showPage();return}}
  if(!indoor&&moved&&me.x<=40&&dx<0){const k=keys;load(near2(here,-1),SW-80);keys=k;return}
  if(!indoor&&moved&&me.x>=SW-40&&dx>0){const k=keys;load(near2(here,1),80);keys=k;return}
  me.x=Math.max(30,Math.min(SW-30,me.x));me.y=Math.max(430,Math.min(640,me.y));
  if(moved){me.step+=dt*12;if(dx)me.dir=dx>0?1:-1}
  const p=signs.find(p=>Math.hypot(p.x-me.x,p.y-me.y)<55)||null;
  if(p!==seen&&!path.length){seen=p;if(p){keys={};show(p.n,p.t,'계속 걷기')
+  if(p.v){const b=document.createElement('a');b.href='#';b.textContent='🚪 가게에 들어가 보기';b.onclick=e=>{e.preventDefault();visit(p.v);const m=document.createElement('a');m.textContent='🗺️ 지도·거리뷰로 실제 모습 보기 ↗';m.href='https://map.naver.com/p/search/'+encodeURIComponent(p.q);m.target='_blank';m.rel='noopener';$('#more').appendChild(m)};$('#more').appendChild(b)}
   if(p.q){const a=document.createElement('a');a.textContent='🗺️ 지도에서 영업 정보 확인 ↗';a.href='https://map.naver.com/p/search/'+encodeURIComponent(p.q);a.target='_blank';a.rel='noopener';$('#more').appendChild(a)};
   if(p.label==='서면시장'&&!indoor){const a=document.createElement('a');a.href='#';a.textContent='🚶 시장 안으로 들어가기';a.style.cssText='background:#e5484d;color:#fff;font-weight:700;text-align:center';a.onclick=e=>{e.preventDefault();$('#card').style.display='none';enterMarket()};$('#more').appendChild(a)}}}
 }
