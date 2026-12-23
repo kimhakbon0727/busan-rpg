@@ -174,7 +174,7 @@ const icon=t=>[[/국수|면/,'🍜'],[/국밥|탕|찌개|한식|백반/,'🍲'],
 const lay=(o,i)=>R?{...o,x:350+(i%4)*430+((i>>2)%2)*140,y:220+(i>>2)*300}:o;
 const blocked=(x,y)=>!!R&&signs.some(s=>Math.abs(x-s.x)<85&&y>s.y-170&&y<s.y-45);
 function showPage(){const list=live.slice(page*16,page*16+16);seen=null;path=[];
- signs=list.map((v,i)=>({x:200+(i>>1)*230+(i%2)*100,y:i%2?610:455,top:!(i%2),e:icon(v.type+v.name),label:v.name,n:v.name,t:`${v.type} · ${v.address}. 공공데이터 기준이며 화면 속 위치는 실제와 달라요.`,q:(town?'부산 '+town.name:'서면시장')+' '+v.name,v})).map(lay)}
+ signs=list.map((v,i)=>({x:200+(i>>1)*230+(i%2)*100,y:i%2?610:455,top:!(i%2),e:icon(v.type+v.name),label:v.name,n:v.name,t:`${v.type} · ${v.address}. 공공데이터 기준이며 화면 속 위치는 실제와 달라요.`,q:(v.address.split(' ')[1]||'부산')+' '+v.name,v})).map(lay)}
 async function loadStores(){
  try{const r=await fetch('/api/stores'),d=await r.json();if(!r.ok)throw new Error(d.error);
   if(!d.stores.length)throw new Error('조회된 가게가 없어요');
@@ -256,8 +256,9 @@ function updateScene(dt){
  if(moved){me.step+=dt*12;if(dx)me.dir=dx>0?1:-1}
  const p=signs.find(p=>Math.hypot(p.x-me.x,p.y-me.y)<55)||null;
  if(p!==seen&&!path.length){seen=p;if(p){keys={};show(p.n,p.t,'계속 걷기')
-  if(p.v){const b=document.createElement('a');b.href='#';b.textContent='🚪 가게에 들어가 보기';b.onclick=e=>{e.preventDefault();visit(p.v);const m=document.createElement('a');m.textContent='🗺️ 지도·거리뷰로 실제 모습 보기 ↗';m.href='https://map.naver.com/p/search/'+encodeURIComponent(p.q);m.target='_blank';m.rel='noopener';$('#more').appendChild(m)};$('#more').appendChild(b)}
+  if(p.v){const b=document.createElement('a');b.href='#';b.textContent='🚪 가게에 들어가 보기';b.onclick=e=>{e.preventDefault();visit(p.v);const m=document.createElement('a');m.textContent='🗺️ 지도·거리뷰로 실제 모습 보기 ↗';m.href='https://map.naver.com/p/search/'+encodeURIComponent(p.q);m.target='_blank';m.rel='noopener';$('#more').appendChild(m);if(p.v.address){const n=m.cloneNode();n.textContent='📍 주소로 위치 보기 (거리뷰) ↗';n.href='https://map.naver.com/p/search/'+encodeURIComponent(p.v.address);$('#more').appendChild(n)}};$('#more').appendChild(b)}
   if(!indoor&&p.label&&p.label!=='서면시장'){const b=document.createElement('a');b.href='#';b.textContent='🏪 이곳 가게 보기';b.style.cssText='background:#e5484d;color:#fff;font-weight:700;text-align:center';b.onclick=e=>{e.preventDefault();$('#card').style.display='none';enterSpot(here,p.label)};$('#more').appendChild(b)}
+  if(p.v&&p.v.address){const a=document.createElement('a');a.textContent='📍 주소로 위치 보기 (거리뷰) ↗';a.href='https://map.naver.com/p/search/'+encodeURIComponent(p.v.address);a.target='_blank';a.rel='noopener';$('#more').appendChild(a)}
   if(p.q){const a=document.createElement('a');a.textContent='🗺️ 지도에서 영업 정보 확인 ↗';a.href='https://map.naver.com/p/search/'+encodeURIComponent(p.q);a.target='_blank';a.rel='noopener';$('#more').appendChild(a)};
   if(p.label==='서면시장'&&!indoor){const a=document.createElement('a');a.href='#';a.textContent='🚶 시장 안으로 들어가기';a.style.cssText='background:#e5484d;color:#fff;font-weight:700;text-align:center';a.onclick=e=>{e.preventDefault();$('#card').style.display='none';enterMarket()};$('#more').appendChild(a)}}}
 }
