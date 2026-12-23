@@ -232,7 +232,23 @@ async function more(){const t=town;if(!t||busy||live.length>=t.total||page<Math.
  try{const d=await api(`${t.q}&page=${t.next}`);if(town===t){t.next++;live.push(...d.stores)}}catch(e){}busy=false}
 function visit(v){const i=icon(v.type+v.name);
  show(`🔔 ${v.name}`,`딸랑~ 문을 열고 들어왔어요. ${v.type||'가게'}${v.floor?' · '+v.floor+'층':''} · ${v.address}`,'가게 나가기');
- const d=document.createElement('div');d.textContent=`${i} ${i} ${i}\n🪑 🧍 🪴\n(상상으로 꾸민 내부예요. 실제 모습은 지도에서 확인하세요.)`;d.style.cssText='white-space:pre-line;text-align:center;font-size:14px;line-height:2.4;background:#f6efe2;border-radius:10px;padding:8px';$('#more').appendChild(d)}
+  if(R){enterRoom(v,i);return}
+  const d=document.createElement('div');d.textContent=`${i} ${i} ${i}\n(상상으로 꾸민 내부예요.)`;d.style.cssText='white-space:pre-line;text-align:center';$('#more').appendChild(d)}
+let room=null;
+function enterRoom(v,i){if(!room)room={v,i,x:me.x,y:me.y,signs,back:$('#back').textContent};
+  signs=[];me.x=1000;me.y=650;path=[];keys={};$('#back').textContent='← 가게 나가기';
+  $('#card button').textContent='안을 둘러보기';
+  const n=document.createElement('p');n.textContent='상상으로 꾸민 내부예요. 아래쪽 문으로 가면 나가요.';$('#more').appendChild(n)}
+function leaveRoom(){const r=room;room=null;signs=r.signs;me.x=r.x;me.y=r.y;path=[];keys={};seen=signs.find(p=>Math.hypot(p.x-me.x,p.y-me.y)<55)||null;$('#back').textContent=r.back;$('#card').style.display='none'}
+function buildRoom(){const{v,i}=room,food=/🍜|🍲|🍢|☕|🍖|🐟/.test(i);
+  box(shops,12,.05,9,'#e8c99b',20,.03,0);for(let x=15;x<=25;x+=1)box(shops,.04,.02,9,'#c9a574',x,.07,0);
+  box(shops,12.4,2,.3,'#fff3dc',20,1,-4.6);for(const d of[-6.2,6.2])box(shops,.3,1.2,9,'#f1ddbd',20+d,.6,0);
+  for(const d of[-3.8,3.8])box(shops,4.6,.5,.3,'#f1ddbd',20+d,.25,4.6);box(shops,2.4,.03,1,'#e5484d',20,.08,4.1);
+  box(shops,4,1,1,'#8d5a3b',20,.5,-2.9);box(shops,4.3,.12,1.2,'#5a3b2a',20,1.05,-2.9);
+  for(const d of[-3.8,0,3.8])board(shops,i,1.1,20+d,1.5,-4.2);board(shops,v.name,4.5,20,2.8,-4.4);
+  for(const x of[16,24])for(const z of[-1.2,2]){
+   if(food){box(shops,1.7,.12,1.2,'#b9804f',x,.75,z);box(shops,.2,.7,.2,'#5a3b2a',x,.35,z);for(const d of[-1.2,1.2])box(shops,.55,.45,.55,'#3b82c4',x+d,.23,z);box(shops,.5,.12,.5,'#fff',x,.87,z)}
+   else{box(shops,2.2,.8,.9,'#b9804f',x,.4,z);for(let k=0;k<4;k++)box(shops,.35,.45,.35,['#e5484d','#2f9e6e','#3b82c4','#ffd54a'][k],x-.75+k*.5,1.03,z)}}}
 function drawMarket(t){
  rect(0,0,SW,2000,'#5b4636');rect(0,400,SW,260,'#cfc6b8');
  g.strokeStyle='#bcb2a2';g.lineWidth=2;for(let x=0;x<SW;x+=60){g.beginPath();g.moveTo(x,400);g.lineTo(x,660);g.stroke()}
@@ -254,10 +270,14 @@ function load(p,x){
  ]:p.sp.map((n,i)=>({x:450+i*550,y:520,n:'📍 '+n,t:`${p.n}에서 둘러볼 곳이에요.`,label:n,y:R?[330,800,450][i%3]:520}));
 }
 function enter(p){mapPos={x:me.x,y:me.y};inside=true;wide=false;load(p,1000);if(p.bg==='station')me.y=540;$('#top').style.display='none';$('#scene').style.display='flex';$('#list').style.display='none';$('#wide').textContent='🔭 전경 보기'}
-$('#back').onclick=()=>{if(indoor){leaveMarket();$('#card').style.display='none';return}inside=false;me.x=here.x;me.y=here.y;near=here;path=[];keys={};$('#top').style.display='flex';$('#scene').style.display='none';$('#card').style.display='none'};
+$('#back').onclick=()=>{if(room){leaveRoom();return}if(indoor){leaveMarket();$('#card').style.display='none';return}inside=false;me.x=here.x;me.y=here.y;near=here;path=[];keys={};$('#top').style.display='flex';$('#scene').style.display='none';$('#card').style.display='none'};
 $('#wide').onclick=()=>{wide=!wide;path=[];$('#card').style.display='none';$('#wide').textContent=wide?'🚶 걷기 화면':'🔭 전경 보기'};
 function updateScene(dt){
  const ox=me.x,oy=me.y;
+  if(room){const sp=220*dt;let dx=(keys.r?1:0)-(keys.l?1:0),dy=(keys.d?1:0)-(keys.u?1:0);
+   if(!dx&&!dy&&path.length){const[a,b]=path[0],d=Math.hypot(a-me.x,b-me.y);if(d<=sp){me.x=a;me.y=b;path=[]}else{dx=(a-me.x)/d;dy=(b-me.y)/d}}
+   if(dx||dy){const n=Math.hypot(dx,dy);me.x=Math.max(730,Math.min(1270,me.x+dx*sp/n));me.y=Math.max(440,Math.min(760,me.y+dy*sp/n));me.step+=dt*12}
+   if(me.y>=750&&Math.abs(me.x-1000)<60)leaveRoom();return}
  const sp=280*dt;let dx=(keys.r?1:0)-(keys.l?1:0),dy=(keys.d?1:0)-(keys.u?1:0),moved=false;
  if(dx||dy){const n=Math.hypot(dx,dy);me.x+=dx*sp/n;me.y+=dy*sp/n;moved=true}
  else if(path.length){const[tx,ty]=path[0],d=Math.hypot(tx-me.x,ty-me.y);dx=tx-me.x;
@@ -348,21 +368,27 @@ function board(p,s,w,x,y,z){const cv=document.createElement('canvas'),k=cv.getCo
 if(R){S3=new THREE.Scene();S3.background=new THREE.Color('#bfe3f7');C3=new THREE.PerspectiveCamera(65,1,.1,100);
  S3.add(new THREE.HemisphereLight('#fff','#776655',1));
  box(S3,120,.2,90,'#d9d2c5',20,-.1,13);
- man=new THREE.Group();box(man,.5,.7,.6,'#e5484d',0,1,0);box(man,.45,.45,.45,'#ffd9b3',0,1.6,0);box(man,.5,.15,.5,'#3b2a20',0,1.88,0);box(man,.2,.65,.2,'#2f3b52',0,.32,-.18);box(man,.2,.65,.2,'#2f3b52',0,.32,.18);S3.add(man)}
+ man=new THREE.Group();const part=(geo,col,x,y,z)=>{const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:col}));m.position.set(x,y,z);man.add(m)};
+  part(new THREE.CylinderGeometry(.27,.36,.75,14),'#e5484d',0,.82,0);part(new THREE.SphereGeometry(.34,16,12),'#ffd9b3',0,1.5,0);part(new THREE.SphereGeometry(.36,16,8,0,7,0,1.3),'#3b2a20',0,1.54,0);
+  for(const z of[-.15,.15])part(new THREE.CylinderGeometry(.1,.1,.5,8),'#2f3b52',0,.25,z);S3.add(man)}
 function build(){if(shops){S3.remove(shops);shops.traverse(o=>{if(o.material){o.material.map&&o.material.map.dispose();o.material.dispose()}o.geometry&&o.isMesh&&o.geometry.dispose()})}
  shops=new THREE.Group();S3.add(shops);drawn=signs;
- signs.forEach((s,i)=>{const x=X(s.x),z=Z(s.y)-2.1,col=['#e5484d','#2f7d5b','#3b6fa8','#f0772f'][i%4];
-  box(shops,3.3,1,2.3,'#f6efe2',x,.5,z);box(shops,3.5,.25,2.5,col,x,1.12,z);box(shops,.9,.7,.1,'#5a3b2a',x,.35,z+1.2);
-  board(shops,s.label?`${s.e||'📍'} ${s.label}`:s.n,3.8,x,1.9,z);
-  box(shops,.4,.1,.4,'#ffd54a',x,.05,Z(s.y))});
- for(const y of[220,520,820,1120])box(shops,44,.02,1.8,'#bdb4a4',20,0,Z(y)+.3);
- for(const x of[140,570,1000,1430,1860])box(shops,1.4,.02,21,'#bdb4a4',X(x),.01,3);
- for(let x=2;x<40;x+=5.6)for(const z of[-10.5,15.5]){box(shops,.25,.8,.25,'#8d5a3b',x,.4,z);box(shops,1.1,1,1.1,'#4f9a55',x,1.2,z)}
+  if(room)return buildRoom();
+  signs.forEach((s,i)=>{const x=X(s.x),z=Z(s.y)-2.1,col=['#e5484d','#2f9e6e','#3b82c4','#f0872f'][i%4];
+   box(shops,3.3,1.6,2.1,['#fff3dc','#ffe1d2','#e3f0ff','#eaf6dc'][(i>>1)%4],x,.8,z);box(shops,3.5,.2,2.3,'#8b6a58',x,1.7,z);
+   for(let k=0;k<8;k++)box(shops,.43,.1,.8,k%2?'#fff':col,x-1.5+k*.43,1.15,z+1.35).rotation.x=.3;
+   box(shops,.75,.9,.08,'#6b4330',x,.45,z+1.08);for(const d of[-1.05,1.05])box(shops,.8,.55,.08,'#9fd4f5',x+d,.6,z+1.08);
+   board(shops,s.label?`${s.e||'📍'} ${s.label}`:s.n,3.8,x,2.55,z);
+   box(shops,.8,.05,.8,'#ffd54a',x,.04,Z(s.y))});
+  box(shops,120,.01,90,'#a9d98b',20,.001,13);
+  for(const y of[220,520,820,1120]){box(shops,44,.02,2,'#8d939c',20,.02,Z(y)+.3);for(let x=0;x<40;x+=2)box(shops,.9,.02,.12,'#fff',x,.035,Z(y)+.3)}
+  for(const x of[140,570,1000,1430,1860])box(shops,1.4,.02,21,'#f2e8d5',X(x),.015,3);
+  for(let x=2;x<40;x+=5.6)for(const z of[-10.5,15.5]){box(shops,.25,.8,.25,'#8d5a3b',x,.4,z);const t=new THREE.Mesh(new THREE.SphereGeometry(.75,10,8),new THREE.MeshLambertMaterial({color:'#4f9a55'}));t.position.set(x,1.3,z);shops.add(t)}
  if(!indoor){board(shops,`${here.e} ${here.n}`,6,20,1,-11);board(shops,'◀ '+near2(here,-1).n,3.5,2.5,.8,Z(1000));board(shops,near2(here,1).n+' ▶',3.5,37.5,.8,Z(1000))}}
 function draw3(){if(drawn!==signs)build();
  fit(C3);
  man.position.set(X(me.x),Math.abs(Math.sin(me.step))*.08,Z(me.y));
- const k=Math.max(1,Math.min(1.35,1/C3.aspect));const edge=Math.max(0,Math.min(9,(C3.aspect-.6)*8)),cx=Math.max(edge,Math.min(40-edge,X(me.x))); /* 좁은 화면은 캐릭터를 가운데에 */C3.position.set(cx,15*k,Z(me.y)+6*k);C3.lookAt(cx,0,Z(me.y)-.5);R.render(S3,C3)}
+ const k=Math.max(1,Math.min(1.35,1/C3.aspect));const edge=Math.max(0,Math.min(9,(C3.aspect-.6)*8)),cx=Math.max(edge,Math.min(40-edge,X(me.x))); /* 좁은 화면은 캐릭터를 가운데에 */if(room){const h=Math.max(12,11/C3.aspect);C3.position.set(20,h,h*.75);C3.lookAt(20,0,0)}else{C3.position.set(cx,11*k,Z(me.y)+9*k);C3.lookAt(cx,0,Z(me.y)-.5)};R.render(S3,C3)}
 function hit(e,cam=C3,k=50,off=530){const r=new THREE.Raycaster();r.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);
  const v=r.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());return v&&[v.x*k,v.z*k+off]}
 function fit(cam){const a=innerWidth/innerHeight;if(R.w!==innerWidth||R.h!==innerHeight){R.w=innerWidth;R.h=innerHeight;R.setPixelRatio(Math.min(2,devicePixelRatio||1));R.setSize(R.w,R.h)}if(cam.aspect!==a){cam.aspect=a;cam.updateProjectionMatrix()}}
