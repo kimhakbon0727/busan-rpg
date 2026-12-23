@@ -28,6 +28,7 @@ button{pointer-events:auto;border:0;cursor:pointer;font:inherit;color:inherit}
 #top,#list,#card,#joy,#scene{z-index:2}
 .pin{border:0;border-radius:999px;background:#fff;padding:4px 9px;font-size:12px;font-weight:700;white-space:nowrap;box-shadow:0 1px 5px #0006;cursor:pointer}
 .pin.got{background:#ffd54a}
+.pin.shop{font-size:11px;font-weight:600;padding:2px 7px;border:1px solid #1d2b3a}
 .me{width:40px;height:40px;pointer-events:none;z-index:1;filter:drop-shadow(0 5px 3px #0007)}
 .me div{position:relative;width:100%;height:100%}
 .me div:before{content:"";position:absolute;left:4px;top:11px;width:32px;height:20px;border-radius:50%;background:#e5484d;border:2px solid #fff}
@@ -434,7 +435,28 @@ function showMap(on){if(!onMap)return;
   if(pos!==lastPos){lastPos=pos;
     if(last3){const dx=me.x-last3[0],dy=me.y-last3[1];if(dx||dy)meEl.firstChild.style.transform=`rotate(${Math.atan2(dx,-dy)}rad)`}
     last3=[me.x,me.y];meMk.setLngLat(toLL(me.x,me.y));if(!overview)follow()}
+  mapShops();
   for(const p of places)p.pin.classList.toggle('got',got.has(p.n))}
+// ---------- 지도 위 실제 가게 (상가정보 API의 좌표) ----------
+let shopMarks=[],shopList=[],fetchAt=null,drawAt=null,fetching=false,warned=false;
+async function mapShops(){
+  if(overview){shopMarks.forEach(m=>m.remove());shopMarks=[];drawAt=null;return}
+  const far=(a,d)=>!a||Math.hypot(a[0]-me.x,a[1]-me.y)>d;
+  if(!fetching&&!path.length&&far(fetchAt,10)){fetching=true;fetchAt=[me.x,me.y];
+    const[lng,lat]=toLL(me.x,me.y);
+    try{const r=await fetch(`/api/places?lat=${lat.toFixed(5)}&lng=${lng.toFixed(5)}`),d=await r.json();if(!r.ok)throw new Error(d.error);
+      shopList=d.stores;drawAt=null}
+    catch(e){if(!warned){warned=true;show('카카오 가게 정보를 못 불러왔어요',e.message,'닫기')}fetchAt=null;await new Promise(r=>setTimeout(r,10000))}
+    fetching=false}
+  if(!far(drawAt,3))return;drawAt=[me.x,me.y];
+  const at=new Map();for(const v of shopList){const k=v.lat.toFixed(5)+','+v.lng.toFixed(5);(at.get(k)||at.set(k,[]).get(k)).push(v)}
+  const dist=a=>{const[x,y]=toXY(a[0].lat,a[0].lng);return Math.hypot(x-me.x,y-me.y)};
+  shopMarks.forEach(m=>m.remove());
+  shopMarks=[...at.values()].sort((a,b)=>dist(a)-dist(b)).slice(0,30).map(a=>{
+    const b=document.createElement('button');b.className='pin shop';b.textContent=a[0].name+(a.length>1?` 외 ${a.length-1}`:'');
+    b.onclick=e=>{e.stopPropagation();path=[];show(`이 위치의 가게 ${a.length}곳`,'카카오 장소 정보예요. 가게를 누르면 카카오맵에서 확인할 수 있어요.','닫기');
+      for(const v of a){const l=document.createElement('a');l.textContent=`${v.name} · ${v.type}`;l.target='_blank';l.rel='noopener';l.href=v.url;$('#more').appendChild(l)}};
+    return new maplibregl.Marker({element:b}).setLngLat([a[0].lng,a[0].lat]).addTo(gmap)})}
 function gameStyle(){
   const L=(id,type,layer,paint,extra)=>({id,type,source:'o','source-layer':layer,paint,...extra});
   const road=(id,classes,color,w)=>L(id,'line','transportation',{'line-color':color,'line-width':['interpolate',['exponential',1.6],['zoom'],11,w/8,17,w]},
@@ -455,7 +477,7 @@ function startMap(){
   gmap=new maplibregl.Map({container:'kmap',style:gameStyle(),center:[129.0414,35.1152],zoom:17,pitch:45,maxPitch:55,minZoom:9,
     dragPan:false,dragRotate:false,pitchWithRotate:false,keyboard:false,attributionControl:false});
   gmap.touchZoomRotate.disableRotation();
-  gmap.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'OpenFreeMap © OpenMapTiles, © OpenStreetMap'}),'bottom-right');
+  gmap.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'장소 정보 Kakao · OpenFreeMap © OpenMapTiles, © OpenStreetMap'}),'bottom-right');
   gmap.once('idle',()=>{const a=$('#kmap .maplibregl-ctrl-attrib');if(a){a.classList.remove('maplibregl-compact-show');a.removeAttribute('open')}});
   gmap.once('load',()=>{
     onMap=true;
