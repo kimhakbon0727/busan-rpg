@@ -21,6 +21,9 @@ button{pointer-events:auto;border:0;cursor:pointer;font:inherit;color:inherit}
 #list{position:fixed;top:54px;right:8px;width:260px;max-height:65vh;overflow:auto;background:#fff;border-radius:14px;padding:6px;box-shadow:0 4px 20px #0004;display:none}
 #list button{display:flex;justify-content:space-between;width:100%;padding:10px;background:none;font-size:14px;border-radius:8px}
 #list button:hover{background:#eef4fa}
+#joy{position:fixed;left:20px;bottom:calc(24px + env(safe-area-inset-bottom));width:120px;height:120px;border-radius:50%;background:#ffffffb3;box-shadow:0 2px 10px #0004;touch-action:none;display:none}
+#joy i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#1d2b3a}
+@media(max-width:520px){.chip{padding:8px 9px;font-size:12px;white-space:nowrap}#top{gap:4px}#card{padding:12px;max-height:48vh}#card h2{font-size:16px}#more a{padding:11px 10px}}
 </style>
 </head>
 <body>
@@ -28,6 +31,7 @@ button{pointer-events:auto;border:0;cursor:pointer;font:inherit;color:inherit}
 <canvas id="c3" style="position:fixed;inset:0;pointer-events:none;display:none"></canvas>
 <div id="top"><div class="chip" id="count"></div><button class="chip" id="all">🗺️ 전체</button><button class="chip" id="town">🏘️ 동네 가게</button><button class="chip" id="menu">📍 명소 목록</button></div>
 <div id="list"></div>
+<div id="joy" aria-label="이동 조이스틱"><i></i></div>
 <div id="scene"><button class="chip" id="back">← 부산 지도</button><button class="chip" id="wide">🔭 전경 보기</button></div>
 <div id="card" role="dialog"><h2></h2><p></p><div id="more"></div><button></button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -196,7 +200,7 @@ $('#town').onclick=()=>{$('#card').style.display='none';pick('구·군 선택',g
 async function pickDong(gu,code){pick(gu+' 불러오는 중…',[]);
  try{const d=await api('gu='+code);pick(gu+' 동 선택',d.dongs.map(x=>[x.name,()=>enterTown(gu,x,d.dongs)]))}catch(e){pick('동 목록을 못 불러왔어요: '+e.message,[])}}
 const spot={'서면':[35.1578,129.0594],'부산역':[35.1152,129.0414],'남포동':[35.0985,129.0305],'자갈치시장':[35.0967,129.0306],'감천문화마을':[35.0975,129.0106],'태종대':[35.0595,129.0806],'광안리':[35.1532,129.1186],'해운대':[35.1631,129.1604],'해동용궁사':[35.1884,129.2233],'하단':[35.1062,128.9668],'문현':[35.147,129.067],'대연·경성대':[35.1366,129.1003],'이기대':[35.127,129.1143],'센텀시티':[35.169,129.13],'송정':[35.1786,129.1996],'기장':[35.2445,129.2137],'부산대':[35.2315,129.086],'동래온천장':[35.2205,129.086],'연산':[35.186,129.082],'덕천·화명':[35.21,129.005],'사상':[35.1625,128.989],'김해공항':[35.173,128.9486],'명지':[35.095,128.906],'다대포':[35.049,128.966],'송도':[35.076,129.017]};
-function openStreet(t,stores){town=t;live=stores;page=0;inside=indoor=true;wide=false;me.x=90;me.y=540;path=[];keys={};
+function openStreet(t,stores){town=t;live=stores;page=0;inside=indoor=true;wide=false;me.x=R?330:90;me.y=540;path=[];keys={};
  $('#list').style.display=$('#top').style.display='none';$('#scene').style.display='flex';$('#back').textContent='← 부산 지도';showPage();
  show('🏘️ '+t.name,`가게 ${t.total}곳. 오른쪽 끝으로 가면 다음 가게가 나와요.`,'둘러보기')}
 async function enterSpot(p,label){const[lat,lng]=spot[p.n],q=`lat=${lat}&lng=${lng}`;show(p.n,'가게를 불러오는 중…','닫기');
@@ -348,7 +352,7 @@ function build(){if(shops){S3.remove(shops);shops.traverse(o=>{if(o.material){o.
 function draw3(){if(drawn!==signs)build();
  fit(C3);
  man.position.set(X(me.x),Math.abs(Math.sin(me.step))*.08,Z(me.y));
- const k=Math.max(1,1/C3.aspect);const cx=Math.max(9,Math.min(31,X(me.x)));C3.position.set(cx,15*k,Z(me.y)+6*k);C3.lookAt(cx,0,Z(me.y)-.5);R.render(S3,C3)}
+ const k=Math.max(1,Math.min(1.35,1/C3.aspect));const edge=Math.max(0,Math.min(9,(C3.aspect-.6)*8)),cx=Math.max(edge,Math.min(40-edge,X(me.x))); /* 좁은 화면은 캐릭터를 가운데에 */C3.position.set(cx,15*k,Z(me.y)+6*k);C3.lookAt(cx,0,Z(me.y)-.5);R.render(S3,C3)}
 function hit(e,cam=C3,k=50,off=530){const r=new THREE.Raycaster();r.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);
  const v=r.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());return v&&[v.x*k,v.z*k+off]}
 function fit(cam){const a=innerWidth/innerHeight;if(R.w!==innerWidth||R.h!==innerHeight){R.w=innerWidth;R.h=innerHeight;R.setPixelRatio(Math.min(2,devicePixelRatio||1));R.setSize(R.w,R.h)}if(cam.aspect!==a){cam.aspect=a;cam.updateProjectionMatrix()}}
@@ -370,9 +374,16 @@ function drawMap3(t){fit(M3);const x=me.x/40,z=me.y/40;
  hero3.position.set(x,Math.abs(Math.sin(me.step))*.1,z);hero3.rotation.y=me.dir>0?0:Math.PI;
  goal.visible=!!path.length;if(path.length){const[a,b]=path.at(-1);goal.position.set(a/40,.6+Math.sin(t/150)*.15,b/40);goal.rotation.y=t/300}
  if(overview){const h=Math.max(45,62/M3.aspect)/1.04;M3.position.set(30,h,23+h*.12);M3.lookAt(30,0,23)}
- else{const k=Math.max(1,.9/M3.aspect);M3.position.set(x,17*k,z+5*k);M3.lookAt(x,0,z-1)}
+ else{const k=Math.max(1,Math.min(1.35,.9/M3.aspect));M3.position.set(x,17*k,z+5*k);M3.lookAt(x,0,z-1)}
  R.render(MS,M3)}
-let prevT=0;function loop(t){const dt=Math.min(.05,(t-prevT)/1000);prevT=t;if(inside){updateScene(dt);drawScene(t)}else{update(dt);draw(t)}const on=!!R;$('#c3').style.display=on?'block':'none';$('#wide').style.display=on?'none':'';if(on){inside?draw3():drawMap3(t)}requestAnimationFrame(loop)}
+// 휴대폰 조이스틱: 방향키와 같은 입력
+const joy=$('#joy'),knob=joy.firstChild,touch=matchMedia('(pointer:coarse)').matches;
+function steer(e){const r=joy.getBoundingClientRect(),x=e.clientX-r.left-60,y=e.clientY-r.top-60,n=Math.hypot(x,y),m=Math.min(1,40/(n||1));knob.style.transform=`translate(${x*m}px,${y*m}px)`;
+ keys={};path=[];if(n>10){if(x>n*.4)keys.r=1;if(x<-n*.4)keys.l=1;if(y>n*.4)keys.d=1;if(y<-n*.4)keys.u=1}}
+joy.addEventListener('pointerdown',e=>{joy.setPointerCapture(e.pointerId);$('#card').style.display=$('#list').style.display='none';steer(e)});
+joy.addEventListener('pointermove',e=>{if(joy.hasPointerCapture(e.pointerId))steer(e)});
+for(const t of['pointerup','pointercancel'])joy.addEventListener(t,()=>{keys={};knob.style.transform=''});
+let prevT=0;function loop(t){const dt=Math.min(.05,(t-prevT)/1000);prevT=t;if(inside){updateScene(dt);drawScene(t)}else{update(dt);draw(t)}const on=!!R;$('#c3').style.display=on?'block':'none';$('#wide').style.display=on?'none':'';if(on){inside?draw3():drawMap3(t)}if(touch)joy.style.display=$('#card').style.display==='block'?'none':'block';requestAnimationFrame(loop)}
 hud();show('🌊 부산 한 바퀴','가고 싶은 곳을 터치하거나 방향키로 걸어 보세요. 부산 16개 구·군의 동네 25곳이 있어요.','출발하기');
 requestAnimationFrame(loop);
 </script>
