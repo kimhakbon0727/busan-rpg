@@ -104,7 +104,7 @@ $('#all').onclick=()=>{overview=!overview;path=[];$('#card').style.display='none
 $('#menu').onclick=()=>{const l=$('#list');if(l.style.display==='block'){l.style.display='none';return}
  l.innerHTML='';for(const p of places){const b=document.createElement('button');b.innerHTML=`<span>${p.e} ${p.n} <small>${p.gu}</small></span><span>${got.has(p.n)?'✅':''}</span>`;
  b.onclick=()=>{overview=false;$('#all').textContent='🗺️ 전체';l.style.display='none';$('#card').style.display='none';near=null;path=findPath(me.x,me.y,p.x,p.y)};l.appendChild(b)}l.style.display='block'};
-function tap(e){if(inside&&indoor&&R){$('#list').style.display=$('#card').style.display='none';const h=hit(e);if(h)path=[h];return}$('#list').style.display='none';$('#card').style.display='none';if(overview){const x=e.clientX/cam.z+cam.x,y=e.clientY/cam.z+cam.y;overview=false;$('#all').textContent='🗺️ 전체';path=findPath(me.x,me.y,x,y);return}if(inside){if(!wide)path=[[e.clientX/cam.z+cam.x,e.clientY/cam.z+cam.y]];return}path=findPath(me.x,me.y,e.clientX/cam.z+cam.x,e.clientY/cam.z+cam.y)}
+function tap(e){if(!inside&&R){$('#list').style.display=$('#card').style.display='none';const h=hit(e,M3,40,0);if(h){overview=false;$('#all').textContent='🗺️ 전체';path=findPath(me.x,me.y,h[0],h[1])}return}if(inside&&indoor&&R){$('#list').style.display=$('#card').style.display='none';const h=hit(e);if(h)path=[h];return}$('#list').style.display='none';$('#card').style.display='none';if(overview){const x=e.clientX/cam.z+cam.x,y=e.clientY/cam.z+cam.y;overview=false;$('#all').textContent='🗺️ 전체';path=findPath(me.x,me.y,x,y);return}if(inside){if(!wide)path=[[e.clientX/cam.z+cam.x,e.clientY/cam.z+cam.y]];return}path=findPath(me.x,me.y,e.clientX/cam.z+cam.x,e.clientY/cam.z+cam.y)}
 c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);tap(e)});
 let last=0;c.addEventListener('pointermove',e=>{if(e.buttons&&!overview&&!wide&&e.timeStamp-last>120){last=e.timeStamp;tap(e)}});
 const map={ArrowUp:'u',KeyW:'u',ArrowDown:'d',KeyS:'d',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r'};
@@ -333,12 +333,33 @@ function build(){if(shops){S3.remove(shops);shops.traverse(o=>{if(o.material){o.
   board(shops,`${s.e} ${s.label}`,3.2,x,2.9,side*3);
   box(shops,.3,.3,.3,'#ffd54a',x,.2,Z(s.y))})}
 function draw3(){if(drawn!==signs)build();
- if(C3.aspect!==innerWidth/innerHeight||!R.sized){R.sized=1;R.setSize(innerWidth,innerHeight);C3.aspect=innerWidth/innerHeight;C3.updateProjectionMatrix()}
+ fit(C3);
  man.position.set(X(me.x),Math.abs(Math.sin(me.step))*.08,Z(me.y));
  C3.position.set(X(me.x)-5,3.6,Z(me.y)*.4);C3.lookAt(X(me.x)+5,1,Z(me.y)*.4);R.render(S3,C3)}
-function hit(e){const r=new THREE.Raycaster();r.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},C3);
- const v=r.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());return v&&[v.x*50,v.z*50+530]}
-let prevT=0;function loop(t){const dt=Math.min(.05,(t-prevT)/1000);prevT=t;if(inside){updateScene(dt);drawScene(t)}else{update(dt);draw(t)}const on=!!(R&&inside&&indoor);$('#c3').style.display=on?'block':'none';$('#wide').style.display=on?'none':'';if(on){draw3()}requestAnimationFrame(loop)}
+function hit(e,cam=C3,k=50,off=530){const r=new THREE.Raycaster();r.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);
+ const v=r.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());return v&&[v.x*k,v.z*k+off]}
+function fit(cam){const a=innerWidth/innerHeight;if(R.w!==innerWidth||R.h!==innerHeight){R.w=innerWidth;R.h=innerHeight;R.setSize(R.w,R.h)}if(cam.aspect!==a){cam.aspect=a;cam.updateProjectionMatrix()}}
+// ---------- 3D 부산 지도 ----------
+let MS,M3,hero3,goal;const marks=[];
+if(R){MS=new THREE.Scene();MS.background=new THREE.Color('#bfe3f7');M3=new THREE.PerspectiveCamera(55,1,.1,500);MS.add(new THREE.HemisphereLight('#fff','#665544',1));
+ const sun=new THREE.DirectionalLight('#fff',.35);sun.position.set(-1,2,1);MS.add(sun);
+ box(MS,200,.2,200,'#3f8fc4',30,-1,22);
+ for(const poly of[land,isle]){const s=new THREE.Shape(poly.map(([x,y])=>new THREE.Vector2(x/40,y/40)));const geo=new THREE.ExtrudeGeometry(s,{depth:.9,bevelEnabled:false});geo.rotateX(Math.PI/2);MS.add(new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:'#8fc978'})))}
+ const[[a,b],[c2,d]]=bridge;box(MS,Math.hypot(c2-a,d-b)/40,.2,1,'#8a8f98',(a+c2)/80,0,(b+d)/80).rotation.y=-Math.atan2(d-b,c2-a);
+ for(const[x,y]of[[180,200],[420,380],[1040,200],[980,480],[1500,300],[1750,420],[1850,180],[200,560],[900,1000],[1420,560]]){const m=new THREE.Mesh(new THREE.ConeGeometry(2.4,3,7),new THREE.MeshLambertMaterial({color:'#5fa45a'}));m.position.set(x/40,1.5,y/40);MS.add(m)}
+ places.forEach((p,i)=>{const x=p.x/40,z=p.y/40;
+  if(['city','station','market','airport'].includes(p.bg))for(let k=0;k<4;k++){const h=.8+(i+k*3)%4*.5;box(MS,.45,h,.45,'#d5dde6',x+(k<2?-1.1:1.1),h/2,z+(k%2?-.6:.4))}
+  marks.push(box(MS,.9,.35,.9,'#fff',x,.18,z));board(MS,`${p.e} ${p.n}`,3.6,x,1.9,z)});
+ hero3=man.clone();hero3.scale.set(1.2,1.2,1.2);MS.add(hero3);
+ goal=box(MS,.5,.5,.5,'#e5484d',0,0,0)}
+function drawMap3(t){fit(M3);const x=me.x/40,z=me.y/40;
+ marks.forEach((m,i)=>m.material.color.set(got.has(places[i].n)?'#ffd54a':'#fff'));
+ hero3.position.set(x,Math.abs(Math.sin(me.step))*.1,z);hero3.rotation.y=me.dir>0?0:Math.PI;
+ goal.visible=!!path.length;if(path.length){const[a,b]=path.at(-1);goal.position.set(a/40,.6+Math.sin(t/150)*.15,b/40);goal.rotation.y=t/300}
+ if(overview){const h=Math.max(45,62/M3.aspect)/1.04;M3.position.set(30,h*.92,22+h*.45);M3.lookAt(30,0,23)}
+ else{const k=Math.max(1,.9/M3.aspect);M3.position.set(x,11*k,z+10*k);M3.lookAt(x,0,z-1)}
+ R.render(MS,M3)}
+let prevT=0;function loop(t){const dt=Math.min(.05,(t-prevT)/1000);prevT=t;if(inside){updateScene(dt);drawScene(t)}else{update(dt);draw(t)}const on=!!(R&&(!inside||indoor));$('#c3').style.display=on?'block':'none';$('#wide').style.display=on?'none':'';if(on){inside?draw3():drawMap3(t)}requestAnimationFrame(loop)}
 hud();show('🌊 부산 한 바퀴','가고 싶은 곳을 터치하거나 방향키로 걸어 보세요. 부산 16개 구·군의 동네 25곳이 있어요.','출발하기');
 requestAnimationFrame(loop);
 </script>
