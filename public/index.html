@@ -28,6 +28,7 @@ button{pointer-events:auto;border:0;cursor:pointer;font:inherit;color:inherit}
 #top,#list,#card,#joy,#scene{z-index:2}
 .pin{border:0;border-radius:999px;background:#fff;padding:4px 9px;font-size:12px;font-weight:700;white-space:nowrap;box-shadow:0 1px 5px #0006;cursor:pointer}
 .pin.got{background:#ffd54a}
+.pin.spot{background:#1d2b3a;color:#fff;font-size:13px}
 .pin.shop{font-size:11px;font-weight:600;padding:2px 7px;border:1px solid #1d2b3a}
 .me{width:40px;height:40px;pointer-events:none;z-index:1;filter:drop-shadow(0 5px 3px #0007)}
 .me div{position:relative;width:100%;height:100%}
@@ -134,7 +135,7 @@ function update(dt){
  if(moved){me.step+=dt*12;if(dx)me.dir=dx>0?1:-1}
  const R0=onMap?10:45,dist=p=>Math.hypot(p.x-me.x,p.y-me.y);
  const p=places.filter(p=>dist(p)<R0).sort((a,b)=>dist(a)-dist(b))[0]||null;
- if(p!==near){near=p;if(p&&(!path.length||Math.hypot(path.at(-1)[0]-p.x,path.at(-1)[1]-p.y)<R0)){path=[];keys={};arrive(p)}else if(p)near=null}
+ if(p!==near&&!(onMap&&walkAt)){near=p;if(p&&(!path.length||Math.hypot(path.at(-1)[0]-p.x,path.at(-1)[1]-p.y)<R0)){path=[];keys={};arrive(p)}else if(p)near=null}
 }
 function poly(p,fill){g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.lineJoin='round';g.lineWidth=18;g.strokeStyle='#f3dfa6';g.stroke();g.fillStyle=fill;g.fill()}
 function rect(x,y,w,h,f){g.fillStyle=f;g.fillRect(x,y,w,h)}
@@ -198,7 +199,7 @@ async function loadStores(){
 }
 function enterMarket(){town=null;live=null;loadStores();indoor=true;wide=false;me.x=90;me.y=540;path=[];keys={};seen=null;$('#wide').textContent='🔭 전경 보기';$('#back').textContent='← 시장 밖으로';
  signs=stalls.map(([e,n,d,q],i)=>({q,x:300+(i>>1)*420+(i%2)*150,y:i%2?610:455,n:`${e} ${n}`,t:d||'실제 가게가 아닌 자리 채우기용 예시예요.',e,label:n,top:!(i%2)})).map(lay)}
-function leaveMarket(){$('#back').textContent='← 부산 지도';indoor=false;if(town){town=null;inside=false;live=null;path=[];keys={};$('#top').style.display='flex';$('#scene').style.display='none'}else load(here,450)}
+function leaveMarket(){$('#back').textContent='← 부산 지도';indoor=false;if(town||onMap){town=null;inside=false;live=null;path=[];keys={};$('#top').style.display='flex';$('#scene').style.display='none'}else load(here,450)}
 // ---------- 구·동별 가게 ----------
 let town=null;
 const gus='중구 26110,서구 26140,동구 26170,영도구 26200,부산진구 26230,동래구 26260,남구 26290,북구 26320,해운대구 26350,사하구 26380,금정구 26410,강서구 26440,연제구 26470,수영구 26500,사상구 26530,기장군 26710'.split(',').map(s=>s.split(' '));
@@ -270,7 +271,7 @@ function load(p,x){
   {x:300,y:600,n:'🏮 차이나타운 방향',t:'길 건너 초량에 차이나타운이 있어요.'}
  ]:p.sp.map((n,i)=>({x:450+i*550,y:520,n:'📍 '+n,t:`${p.n}에서 둘러볼 곳이에요.`,label:n,y:R?[330,800,450][i%3]:520}));
 }
-function enter(p){mapPos={x:me.x,y:me.y};inside=true;wide=false;load(p,1000);if(p.bg==='station')me.y=540;$('#top').style.display='none';$('#scene').style.display='flex';$('#list').style.display='none';$('#wide').textContent='🔭 전경 보기'}
+function enter(p){if(onMap){walkReal(p);return}mapPos={x:me.x,y:me.y};inside=true;wide=false;load(p,1000);if(p.bg==='station')me.y=540;$('#top').style.display='none';$('#scene').style.display='flex';$('#list').style.display='none';$('#wide').textContent='🔭 전경 보기'}
 $('#back').onclick=()=>{if(room){leaveRoom();return}if(indoor){leaveMarket();$('#card').style.display='none';return}inside=false;me.x=here.x;me.y=here.y;near=here;path=[];keys={};$('#top').style.display='flex';$('#scene').style.display='none';$('#card').style.display='none'};
 $('#wide').onclick=()=>{wide=!wide;path=[];$('#card').style.display='none';$('#wide').textContent=wide?'🚶 걷기 화면':'🔭 전경 보기'};
 function updateScene(dt){
@@ -435,7 +436,7 @@ function showMap(on){if(!onMap)return;
   if(pos!==lastPos){lastPos=pos;
     if(last3){const dx=me.x-last3[0],dy=me.y-last3[1];if(dx||dy)meEl.firstChild.style.transform=`rotate(${Math.atan2(dx,-dy)}rad)`}
     last3=[me.x,me.y];meMk.setLngLat(toLL(me.x,me.y));if(!overview)follow()}
-  mapShops();
+  checkWalk();mapShops();
   for(const p of places)p.pin.classList.toggle('got',got.has(p.n))}
 // ---------- 지도 위 실제 가게 (상가정보 API의 좌표) ----------
 let shopMarks=[],shopList=[],fetchAt=null,drawAt=null,fetching=false,warned=false;
@@ -457,6 +458,30 @@ async function mapShops(){
     b.onclick=e=>{e.stopPropagation();path=[];show(`이 위치의 가게 ${a.length}곳`,'카카오 장소 정보예요. 가게를 누르면 카카오맵에서 확인할 수 있어요.','닫기');
       for(const v of a){const l=document.createElement('a');l.textContent=`${v.name} · ${v.type}`;l.target='_blank';l.rel='noopener';l.href=v.url;$('#more').appendChild(l)}};
     return new maplibregl.Marker({element:b}).setLngLat([a[0].lng,a[0].lat]).addTo(gmap)})}
+// ---------- 명소 걸어보기: 실제 지도 위에 세부 장소 표시 ----------
+let walkAt=null,walkMarks=[],walkSeen=null;
+function endWalk(){walkMarks.forEach(w=>w.m.remove());walkMarks=[];walkAt=walkSeen=null}
+async function walkReal(p){endWalk();walkAt=p;$('#card').style.display=$('#list').style.display='none';overview=false;path=[];keys={};
+  [me.x,me.y]=[p.x,p.y];gmap.jumpTo({center:toLL(me.x,me.y),zoom:17.8,pitch:52});
+  const[lng,lat]=toLL(p.x,p.y),base=p.n.split('·')[0],names=p.bg==='station'?['부산역 광장','차이나타운','초량전통시장']:p.sp;
+  const ask=async q=>{const r=await fetch(`/api/places?lat=${lat.toFixed(5)}&lng=${lng.toFixed(5)}&q=${encodeURIComponent(q)}`),d=await r.json();if(!r.ok)throw new Error(d.error);return d.place};
+  try{const list=await Promise.all(names.map(async n=>({n,at:await ask(n.includes(base)?n:base+' '+n)||await ask(n)})));
+    if(walkAt!==p)return;
+    for(const{n,at}of list){if(!at)continue;const[x,y]=toXY(at.lat,at.lng),b=document.createElement('button');b.className='pin spot';b.textContent='📍 '+n;
+      b.onclick=e=>{e.stopPropagation();$('#card').style.display='none';walkSeen=null;path=go(x,y)};
+      walkMarks.push({n,at,x,y,m:new maplibregl.Marker({element:b}).setLngLat([at.lng,at.lat]).addTo(gmap)})}
+    show(`🚶 ${p.n} 걸어보기`,walkMarks.length?'📍 표시를 누르거나 걸어가 보세요. 멀리 벗어나면 걸어보기가 끝나요.':'세부 장소의 위치를 찾지 못했어요.','걷기')}
+  catch(e){show('장소 위치를 못 불러왔어요',e.message,'닫기')}}
+function checkWalk(){if(!walkAt)return;
+  if(overview||Math.hypot(walkAt.x-me.x,walkAt.y-me.y)>250){endWalk();return}
+  const w=walkMarks.find(w=>Math.hypot(w.x-me.x,w.y-me.y)<2.5);
+  if(!w){walkSeen=null;return}
+  if(w===walkSeen||path.length)return;walkSeen=w;keys={};
+  const p=walkAt;show('📍 '+w.n,`카카오 검색 결과: ${w.at.name}`,'계속 걷기');
+  const link=(t,fn,href)=>{const a=document.createElement('a');a.textContent=t;a.href=href||'#';if(href){a.target='_blank';a.rel='noopener'}else a.onclick=e=>{e.preventDefault();$('#card').style.display='none';fn()};$('#more').appendChild(a)};
+  link('🏪 이곳 가게 보기',()=>enterSpot(p,w.n));
+  if(w.n==='서면시장')link('🚶 시장 안으로 들어가기',()=>{here=p;inside=true;$('#top').style.display='none';$('#scene').style.display='flex';enterMarket()});
+  link('🗺️ 카카오맵에서 보기 ↗',null,w.at.url)}
 function gameStyle(){
   const L=(id,type,layer,paint,extra)=>({id,type,source:'o','source-layer':layer,paint,...extra});
   const road=(id,classes,color,w)=>L(id,'line','transportation',{'line-color':color,'line-width':['interpolate',['exponential',1.6],['zoom'],11,w/8,17,w]},

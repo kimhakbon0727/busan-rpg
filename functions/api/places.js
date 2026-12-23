@@ -8,6 +8,15 @@ export async function onRequestGet({ env, request }) {
   const p = new URL(request.url).searchParams, lat = +p.get('lat'), lng = +p.get('lng');
   if (!(lat > 34.8 && lat < 35.5 && lng > 128.7 && lng < 129.4)) return json({ error: '부산 밖의 좌표' }, 400);
 
+  const name = p.get('q'); // 장소 이름 하나의 위치 찾기
+  if (name) {
+    const q = new URLSearchParams({ query: name.slice(0, 50), x: lng, y: lat, radius: 3000, size: 1 });
+    const r = await fetch('https://dapi.kakao.com/v2/local/search/keyword.json?' + q, { headers: { Authorization: 'KakaoAK ' + env.KAKAO_REST_KEY } });
+    if (!r.ok) return json({ error: `카카오 API 오류 (${r.status})` }, 502);
+    const s = (await r.json()).documents[0];
+    return json({ place: s ? { name: s.place_name, lat: +s.y, lng: +s.x, url: s.place_url } : null });
+  }
+
   const found = new Map();
   let calls = 0;
   const LIMIT = 40; // Workers 요청당 외부 호출 한도(무료 50) 안에서
