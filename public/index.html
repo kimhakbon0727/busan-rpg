@@ -127,7 +127,7 @@ function resize(){const d=devicePixelRatio||1;c.width=innerWidth*d;c.height=inne
 function update(dt){
  const end=path.at(-1),sp=(!onMap?220:keys.u||keys.d||keys.l||keys.r||!end?12:Math.max(12,Math.hypot(end[0]-me.x,end[1]-me.y)*1.5))*dt;let dx=(keys.r?1:0)-(keys.l?1:0),dy=(keys.d?1:0)-(keys.u?1:0),moved=false;
  if(dx||dy){const n=Math.hypot(dx,dy);dx*=sp/n;dy*=sp/n;
-  if(walk(me.x+dx,me.y)){me.x+=dx;moved=moved||!!dx}if(walk(me.x,me.y+dy)){me.y+=dy;moved=moved||!!dy}}
+  if(onMap||walk(me.x+dx,me.y)){me.x+=dx;moved=moved||!!dx}if(onMap||walk(me.x,me.y+dy)){me.y+=dy;moved=moved||!!dy}}
  else if(path.length){const[tx,ty]=path[0],d=Math.hypot(tx-me.x,ty-me.y);dx=tx-me.x;
   if(d<=sp){me.x=tx;me.y=ty;path.shift()}else{me.x+=(tx-me.x)/d*sp;me.y+=(ty-me.y)/d*sp}moved=true}
  if(moved){me.step+=dt*12;if(dx)me.dir=dx>0?1:-1}
@@ -456,6 +456,7 @@ function startMap(){
     dragPan:false,dragRotate:false,pitchWithRotate:false,keyboard:false,attributionControl:false});
   gmap.touchZoomRotate.disableRotation();
   gmap.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'OpenFreeMap © OpenMapTiles, © OpenStreetMap'}),'bottom-right');
+  gmap.once('idle',()=>{const a=$('#kmap .maplibregl-ctrl-attrib');if(a){a.classList.remove('maplibregl-compact-show');a.removeAttribute('open')}});
   gmap.once('load',()=>{
     onMap=true;
     for(const p of places){[p.x,p.y]=toXY(...spot[p.n]);
