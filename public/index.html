@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>부산 한 바퀴</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#3f8fc4;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#1d2b3a}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#top{position:fixed;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.chip{background:#fff;border-radius:999px;padding:8px 14px;font-size:14px;font-weight:700;box-shadow:0 2px 8px #0003}
+button{pointer-events:auto;border:0;cursor:pointer;font:inherit;color:inherit}
+#card{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-width:440px;margin:auto;background:#fff;border-radius:16px;padding:16px;box-shadow:0 4px 20px #0004;display:none}
+#card h2{font-size:18px;margin-bottom:4px}
+#card p{font-size:14px;line-height:1.5}
+#card button{margin-top:10px;width:100%;padding:10px;border-radius:10px;background:#1d2b3a;color:#fff;font-weight:700}
+#card{max-height:70vh;overflow:auto}
+#scene{position:fixed;top:54px;left:8px;right:8px;display:none;gap:8px;justify-content:space-between;pointer-events:none}
+#more a{display:block;margin-top:6px;padding:9px 10px;border-radius:8px;background:#eef4fa;color:inherit;text-decoration:none;font-size:14px}
+#list{position:fixed;top:54px;right:8px;width:260px;max-height:65vh;overflow:auto;background:#fff;border-radius:14px;padding:6px;box-shadow:0 4px 20px #0004;display:none}
+#list button{display:flex;justify-content:space-between;width:100%;padding:10px;background:none;font-size:14px;border-radius:8px}
+#list button:hover{background:#eef4fa}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="부산 지도. 방향키나 터치로 캐릭터를 움직입니다."></canvas>
+<div id="top"><div class="chip" id="count"></div><button class="chip" id="all">🗺️ 전체</button><button class="chip" id="menu">📍 명소 목록</button></div>
+<div id="list"></div>
+<div id="scene"><button class="chip" id="back">← 부산 지도</button><button class="chip" id="wide">🔭 전경 보기</button></div>
+<div id="card" role="dialog"><h2></h2><p></p><div id="more"></div><button></button></div>
+<script>
+const W=2400,H=1800,S=20,GW=W/S,GH=H/S;
+// [이름,x,y,아이콘,구·군,배경,설명,걷기 화면의 장소들]
+const places=[
+['서면',1060,820,'🛍️','부산진구','city','부산 한가운데의 번화가예요.',['전포카페거리','돼지국밥골목','서면시장']],
+['부산역',1150,1040,'🚄','동구','station','KTX로 부산에 오면 처음 만나는 곳이에요.',[]],
+['남포동',1110,1180,'🎬','중구','market','영화와 시장의 거리예요.',['BIFF광장','국제시장','용두산공원']],
+['자갈치시장',970,1250,'🐟','중구','harbor','부산의 대표 수산시장이에요.',['수산물 골목','꼼장어 골목','바닷가 산책길']],
+['감천문화마을',820,1220,'🏘️','사하구','village','산비탈에 알록달록한 집이 이어져요.',['전망대','어린왕자 포토존','골목길']],
+['태종대',1350,1560,'🗼','영도구','sea','영도 끝자락의 절벽과 등대예요.',['영도등대','전망대','자갈마당']],
+['광안리',1570,860,'🌉','수영구','bridge','광안대교 야경이 보이는 해변이에요.',['광안리해변','민락수변공원','카페거리']],
+['해운대',1820,710,'🏖️','해운대구','beach','백사장과 빌딩이 함께 있는 해변이에요.',['해리단길','구남로','동백섬']],
+['해동용궁사',2070,500,'🛕','기장군','temple','바닷가 바위 위의 절이에요.',['108계단','대웅전','바다 전망']],
+['하단',640,1090,'🎓','사하구','river','낙동강 옆 대학가 동네예요.',['하단오일장','을숙도','동아대 승학캠퍼스']],
+['문현',1250,920,'🏦','남구','city','국제금융센터가 있는 동네예요.',['부산국제금융센터','문현곱창골목','전포 방향 길']],
+['대연·경성대',1430,1010,'🎸','남구','city','대학가와 박물관이 있는 남구의 중심이에요.',['경성대·부경대 거리','UN기념공원','부산박물관']],
+['이기대',1550,1170,'🥾','남구','sea','해안 산책로가 이어지는 곳이에요.',['해안 산책로','오륙도','스카이워크']],
+['센텀시티',1640,710,'🏬','해운대구','city','큰 백화점과 영화의전당이 있어요.',['영화의전당','백화점 거리','APEC나루공원']],
+['송정',1990,620,'🏄','해운대구','beach','서핑으로 알려진 해변이에요.',['송정해변','죽도공원','서핑 거리']],
+['기장',2140,290,'🦀','기장군','harbor','멸치와 미역으로 알려진 고장이에요.',['기장시장','대변항','죽성성당']],
+['부산대',1220,330,'📚','금정구','mountain','금정산 아래 대학가예요.',['대학로','금정산','범어사 방향']],
+['동래온천장',1220,500,'♨️','동래구','village','오래된 온천 동네예요.',['노천족탕','동래파전 골목','동래읍성']],
+['연산',1270,670,'🏛️','연제구','city','부산시청이 있는 동네예요.',['부산시청','온천천','연산교차로']],
+['덕천·화명',860,340,'🌳','북구','river','낙동강을 따라 공원이 펼쳐져요.',['덕천 젊음의거리','화명생태공원','구포시장']],
+['사상',720,800,'🚌','사상구','city','서부시외버스터미널이 있어요.',['시외버스터미널','삼락생태공원','사상역']],
+['김해공항',420,780,'✈️','강서구','airport','부산의 하늘길 관문이에요.',['국내선','국제선','경전철역']],
+['명지',300,1080,'🌾','강서구','river','낙동강 하구의 신도시예요.',['명지오션시티','철새 도래지','전어 거리']],
+['다대포',560,1420,'🌅','사하구','beach','노을이 고운 해변이에요.',['다대포해변','낙조분수','몰운대']],
+['송도',900,1420,'🚠','서구','bridge','케이블카가 바다를 건너요.',['송도해변','해상케이블카','구름산책로']]
+].map(([n,x,y,e,gu,bg,t,sp])=>({n,x,y,e,gu,bg,t,sp}));
+const land=[[0,0],[2400,0],[2400,250],[2200,380],[2130,540],[2040,660],[1900,770],[1740,780],[1660,800],[1640,890],[1570,940],[1640,1100],[1600,1260],[1500,1210],[1440,1120],[1330,1120],[1250,1130],[1190,1220],[1080,1240],[1000,1320],[960,1460],[870,1500],[800,1340],[720,1350],[640,1500],[500,1490],[480,1300],[420,1180],[260,1200],[0,1150]];
+const isle=[[1160,1290],[1300,1260],[1420,1440],[1400,1620],[1300,1640],[1240,1480],[1150,1390]];
+const bridge=[[1110,1200],[1210,1320]];
+function inPoly(x,y,p){let r=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const[a,b]=p[i],[c,d]=p[j];if((b>y)!=(d>y)&&x<(c-a)*(y-b)/(d-b)+a)r=!r}return r}
+function segDist(x,y,[[a,b],[c,d]]){const t=Math.max(0,Math.min(1,((x-a)*(c-a)+(y-b)*(d-b))/((c-a)**2+(d-b)**2)));return Math.hypot(x-a-t*(c-a),y-b-t*(d-b))}
+const walk=(x,y)=>x>10&&y>10&&x<W-10&&y<H-10&&(inPoly(x,y,land)||inPoly(x,y,isle)||segDist(x,y,bridge)<24);
+const grid=[];for(let j=0;j<GH;j++)for(let i=0;i<GW;i++)grid.push(walk(i*S+S/2,j*S+S/2));
+function findPath(sx,sy,tx,ty){
+ const id=(x,y)=>Math.floor(y/S)*GW+Math.floor(x/S);
+ const s=id(sx,sy),prev=new Map([[s,null]]),q=[s];
+ let best=s,bd=1e9;
+ for(let h=0;h<q.length;h++){
+  const k=q[h],i=k%GW,j=k/GW|0,d=Math.hypot(i*S+10-tx,j*S+10-ty);
+  if(d<bd){bd=d;best=k} if(d<S*.75)break;
+  for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
+   const x=i+a,y=j+b,n=y*GW+x;
+   if(x<0||y<0||x>=GW||y>=GH||prev.has(n)||!grid[n])continue;
+   if(a&&b&&(!grid[j*GW+x]||!grid[y*GW+i]))continue;
+   prev.set(n,k);q.push(n);
+  }
+ }
+ const out=[];for(let k=best;k!==null&&k!==s;k=prev.get(k))out.unshift([k%GW*S+10,(k/GW|0)*S+10]);
+ return out;
+}
+let got=new Set();try{got=new Set(JSON.parse(localStorage.getItem('busan')||'[]'))}catch(e){}
+const me={x:1150,y:1110,dir:1,step:0};
+let overview=false,path=[],near=null,keys={},cam={x:0,y:0,z:1};
+const $=s=>document.querySelector(s),c=$('#c'),g=c.getContext('2d');
+function hud(){$('#count').textContent=`도장 ${got.size} / ${places.length}`}
+function show(title,text,btn,fn){$('#more').innerHTML='';$('#card h2').textContent=title;$('#card p').textContent=text;const b=$('#card button');b.textContent=btn;b.onclick=()=>{$('#card').style.display='none';fn&&fn()};$('#card').style.display='block'}
+function stamp(p){const fresh=!got.has(p.n);got.add(p.n);try{localStorage.setItem('busan',JSON.stringify([...got]))}catch(e){}hud();return fresh}
+function arrive(p){
+ const fresh=stamp(p);
+ show(`${p.e} ${p.n}${fresh?' · 도장 획득!':''}`,`${p.gu} · ${p.t}`,got.size===places.length?'🎉 부산 완주! 계속 걷기':'지도 계속 걷기');
+ const link=(label,fn,href)=>{const a=document.createElement('a');a.textContent=label;a.href=href||'#';if(href){a.target='_blank';a.rel='noopener'}else a.onclick=e=>{e.preventDefault();fn()};$('#more').appendChild(a);return a};
+ link(`🚶 ${p.n} 걸어보기`,()=>enter(p)).style.cssText='background:#e5484d;color:#fff;font-weight:700;text-align:center';
+ for(const[label,q]of[['🍽️ 주변 맛집','맛집'],['☕ 주변 카페','카페']])link(label+' 지도에서 보기 ↗',null,'https://map.naver.com/p/search/'+encodeURIComponent(p.n.split('·')[0]+' '+q));
+}
+$('#all').onclick=()=>{overview=!overview;path=[];$('#card').style.display='none';$('#all').textContent=overview?'🔍 확대':'🗺️ 전체'};
+$('#menu').onclick=()=>{const l=$('#list');if(l.style.display==='block'){l.style.display='none';return}
+ l.innerHTML='';for(const p of places){const b=document.createElement('button');b.innerHTML=`<span>${p.e} ${p.n} <small>${p.gu}</small></span><span>${got.has(p.n)?'✅':''}</span>`;
+ b.onclick=()=>{overview=false;$('#all').textContent='🗺️ 전체';l.style.display='none';$('#card').style.display='none';near=null;path=findPath(me.x,me.y,p.x,p.y)};l.appendChild(b)}l.style.display='block'};
+function tap(e){$('#list').style.display='none';$('#card').style.display='none';if(overview){const x=e.clientX/cam.z+cam.x,y=e.clientY/cam.z+cam.y;overview=false;$('#all').textContent='🗺️ 전체';path=findPath(me.x,me.y,x,y);return}if(inside){if(!wide)path=[[e.clientX/cam.z+cam.x,e.clientY/cam.z+cam.y]];return}path=findPath(me.x,me.y,e.clientX/cam.z+cam.x,e.clientY/cam.z+cam.y)}
+c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);tap(e)});
+let last=0;c.addEventListener('pointermove',e=>{if(e.buttons&&!overview&&!wide&&e.timeStamp-last>120){last=e.timeStamp;tap(e)}});
+const map={ArrowUp:'u',KeyW:'u',ArrowDown:'d',KeyS:'d',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r'};
+addEventListener('keydown',e=>{if(map[e.code]){keys[map[e.code]]=1;path=[];$('#card').style.display='none';e.preventDefault()}});
+addEventListener('keyup',e=>delete keys[map[e.code]]);addEventListener('blur',()=>keys={});
+function resize(){const d=devicePixelRatio||1;c.width=innerWidth*d;c.height=innerHeight*d}addEventListener('resize',resize);resize();
+function update(dt){
+ const sp=220*dt;let dx=(keys.r?1:0)-(keys.l?1:0),dy=(keys.d?1:0)-(keys.u?1:0),moved=false;
+ if(dx||dy){const n=Math.hypot(dx,dy);dx*=sp/n;dy*=sp/n;
+  if(walk(me.x+dx,me.y)){me.x+=dx;moved=moved||!!dx}if(walk(me.x,me.y+dy)){me.y+=dy;moved=moved||!!dy}}
+ else if(path.length){const[tx,ty]=path[0],d=Math.hypot(tx-me.x,ty-me.y);dx=tx-me.x;
+  if(d<=sp){me.x=tx;me.y=ty;path.shift()}else{me.x+=(tx-me.x)/d*sp;me.y+=(ty-me.y)/d*sp}moved=true}
+ if(moved){me.step+=dt*12;if(dx)me.dir=dx>0?1:-1}
+ const p=places.find(p=>Math.hypot(p.x-me.x,p.y-me.y)<45)||null;
+ if(p!==near){near=p;if(p&&(!path.length||Math.hypot(path.at(-1)[0]-p.x,path.at(-1)[1]-p.y)<45)){path=[];keys={};arrive(p)}else if(p)near=null}
+}
+function poly(p,fill){g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.lineJoin='round';g.lineWidth=18;g.strokeStyle='#f3dfa6';g.stroke();g.fillStyle=fill;g.fill()}
+function rect(x,y,w,h,f){g.fillStyle=f;g.fillRect(x,y,w,h)}
+function text(s,x,y,size){g.font=`${size}px system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(s,x,y)}
+function draw(t){
+ const d=devicePixelRatio||1,vw=innerWidth,vh=innerHeight;
+ const z=cam.z=overview?Math.min(vw/W,vh/H):Math.max(vw/W,vh/H,Math.min(1,vw/520));
+ cam.x=overview?(W-vw/z)/2:Math.max(0,Math.min(W-vw/z,me.x-vw/z/2));cam.y=overview?(H-vh/z)/2:Math.max(0,Math.min(H-vh/z,me.y-vh/z/2));
+ g.setTransform(1,0,0,1,0,0);g.fillStyle='#3f8fc4';g.fillRect(0,0,c.width,c.height);
+ g.setTransform(d*z,0,0,d*z,-cam.x*d*z,-cam.y*d*z);
+ rect(0,0,W,H,'#3f8fc4');
+ for(let y=30;y<H;y+=60)for(let x=(y%120?20:60);x<W;x+=110)rect(x+Math.sin(t/700+y)*8,y,22,4,'#7ab8dd');
+ g.lineCap='round';g.beginPath();g.moveTo(...bridge[0]);g.lineTo(...bridge[1]);g.strokeStyle='#8a8f98';g.lineWidth=48;g.stroke();
+ poly(land,'#8fc978');poly(isle,'#8fc978');
+ g.beginPath();g.moveTo(...bridge[0]);g.lineTo(...bridge[1]);g.strokeStyle='#8a8f98';g.lineWidth=34;g.stroke();
+ g.strokeStyle='#5aa9d6';g.lineWidth=46;g.beginPath();g.moveTo(700,0);g.bezierCurveTo(740,500,520,700,520,1000);g.lineTo(450,1220);g.stroke();
+ g.fillStyle='#3d6b45';text('낙 동 강',600,560,24);
+ for(const[x,y]of[[180,200],[420,380],[1040,200],[980,480],[1500,300],[1750,420],[1850,180],[200,560],[900,1000],[1420,560]]){
+  g.fillStyle='#5fa45a';g.beginPath();g.moveTo(x-100,y+50);g.lineTo(x,y-60);g.lineTo(x+100,y+50);g.fill()}
+ rect(1500,985,330,10,'#e8edf2');g.strokeStyle='#e8edf2';g.lineWidth=4;
+ for(const x of[1620,1740]){rect(x-5,925,10,75,'#e8edf2');g.beginPath();g.moveTo(x-90,985);g.quadraticCurveTo(x-30,975,x,927);g.quadraticCurveTo(x+30,975,x+90,985);g.stroke()}
+ if(overview){const u=1/z,small=vw<700;for(const p of places){g.fillStyle=got.has(p.n)?'#ffd54a':'#fff';g.beginPath();g.arc(p.x,p.y,4*u,0,7);g.fill();g.fillStyle='#10233a';g.font=`bold ${(small?9:13)*u}px system-ui`;g.textAlign='center';g.fillText(p.n.split('·')[0],p.x,p.y+(small?10:15)*u)}}
+ else for(const p of places){
+  g.fillStyle=got.has(p.n)?'#ffd54a':'#fff';g.beginPath();g.arc(p.x,p.y,30,0,7);g.fill();
+  g.fillStyle='#000';text(p.e,p.x,p.y+2,32);
+  g.font='bold 18px system-ui';const w=g.measureText(p.n).width+18;rect(p.x-w/2,p.y+34,w,26,'#1d2b3a');g.fillStyle='#fff';text(p.n,p.x,p.y+48,18);
+ }
+ if(path.length){const[x,y]=path.at(-1);g.strokeStyle='#e5484d';g.lineWidth=4;g.beginPath();g.arc(x,y,10+Math.sin(t/150)*3,0,7);g.stroke()}
+ hero(1);
+}
+function hero(k){
+ g.save();g.translate(me.x,me.y);g.scale(k,k);g.translate(-me.x,-me.y);
+ const x=Math.round(me.x),y=Math.round(me.y),leg=Math.sin(me.step)*5;
+ g.fillStyle='#0004';g.beginPath();g.ellipse(x,y+16,16,5,0,0,7);g.fill();
+ rect(x-9,y+2,7,12+leg/2,'#2f3b52');rect(x+2,y+2,7,12-leg/2,'#2f3b52');
+ rect(x-12,y-16,24,20,'#e5484d');rect(x-11,y-36,22,20,'#ffd9b3');rect(x-13,y-41,26,9,'#3b2a20');
+ rect(x+me.dir*4-5,y-28,3,4,'#222');rect(x+me.dir*4+3,y-28,3,4,'#222');
+ g.restore();
+}
+
+// ---------- 동네 걷기 화면 ----------
+const SW=2000,SH=760;
+const order=['서면','문현','대연·경성대','이기대','광안리','센텀시티','해운대','송정','해동용궁사','기장','부산대','동래온천장','연산','덕천·화명','사상','김해공항','명지','하단','다대포','감천문화마을','송도','자갈치시장','남포동','태종대','부산역'].map(n=>places.find(p=>p.n===n));
+const near2=(p,d)=>order[(order.indexOf(p)+d+order.length)%order.length];
+let inside=false,wide=false,mapPos=null,seen=null,here=null,signs=[];
+const real=(n,e,q)=>[e,n,'서면로 56에 있는 곳으로 검색돼요. 2026년 12월 웹 검색 기준이며, 가게 위치 배치는 실제와 달라요.',q];
+const stalls=[real('기장손칼국수','🍜','서면시장 기장손칼국수'),real('만만정','🥟','서면시장 만만정'),real('고향손칼국수','🍲','서면시장 고향손칼국수'),['🍢','분식 (예시)'],['🥬','채소 (예시)'],['🐟','생선 (예시)'],['🥘','반찬 (예시)'],['🍎','과일 (예시)']];
+let indoor=false;
+let live=null,page=0;
+const icon=t=>[[/국수|면/,'🍜'],[/국밥|탕|찌개|한식|백반/,'🍲'],[/분식|김밥/,'🍢'],[/카페|커피|빵|제과/,'☕'],[/고기|육|곱창/,'🍖'],[/수산|횟집|생선/,'🐟'],[/채소|과일|청과/,'🥬'],[/의류|옷|신발/,'👕']].find(([r])=>r.test(t))?.[1]||'🏪';
+function showPage(){const list=live.slice(page*16,page*16+16);seen=null;path=[];
+ signs=list.map((v,i)=>({x:200+(i>>1)*230+(i%2)*100,y:i%2?610:455,top:!(i%2),e:icon(v.type+v.name),label:v.name.length>8?v.name.slice(0,8)+'…':v.name,n:v.name,t:`${v.type} · ${v.address}. 공공데이터 기준이며 화면 속 위치는 실제와 달라요.`,q:'서면시장 '+v.name}))}
+async function loadStores(){
+ try{const r=await fetch('/api/stores'),d=await r.json();if(!r.ok)throw new Error(d.error);
+  if(!d.stores.length)throw new Error('조회된 가게가 없어요');
+  if(!indoor)return;live=d.stores;page=0;showPage();show('🏪 서면시장',`가게 ${live.length}곳을 불러왔어요.${live.length>16?' 오른쪽 끝으로 가면 다음 가게가 나와요.':''}`,'둘러보기')}
+ catch(e){if(indoor)show('가게 정보를 못 불러왔어요',`예시 화면을 보여드려요. (${e.message})`,'계속 걷기')}
+}
+function enterMarket(){live=null;loadStores();indoor=true;wide=false;me.x=90;me.y=540;path=[];keys={};seen=null;$('#wide').textContent='🔭 전경 보기';$('#back').textContent='← 시장 밖으로';
+ signs=stalls.map(([e,n,d,q],i)=>({q,x:300+(i>>1)*420+(i%2)*150,y:i%2?610:455,n:`${e} ${n}`,t:d||'실제 가게가 아닌 자리 채우기용 예시예요.',e,label:n,top:!(i%2)}))}
+function leaveMarket(){$('#back').textContent='← 부산 지도';load(here,450);indoor=false}
+function drawMarket(t){
+ rect(0,0,SW,2000,'#5b4636');rect(0,400,SW,260,'#cfc6b8');
+ g.strokeStyle='#bcb2a2';g.lineWidth=2;for(let x=0;x<SW;x+=60){g.beginPath();g.moveTo(x,400);g.lineTo(x,660);g.stroke()}
+ for(let x=0;x<SW;x+=200){rect(x,80,8,320,'#3e3025');g.fillStyle='#ffe9a8';g.beginPath();g.arc(x+100,150,16,0,7);g.fill();rect(x+98,80,4,56,'#222')}
+ rect(760,50,480,66,'#b3332b');g.fillStyle='#fff';text('서면시장',1000,85,40);
+ signs.forEach((s,i)=>{const y=s.top?250:662,x=s.x-90;
+  rect(x,y+40,180,110,'#f6efe2');rect(x-8,y+10,196,36,['#e5484d','#2f7d5b','#3b6fa8','#f0772f'][i%4]);
+  g.fillStyle='#fff';text(s.label,s.x,y+28,21);g.fillStyle='#000';for(let k=-1;k<=1;k++)text(s.e,s.x+k*52,y+100,36);rect(x,y+125,180,25,'#8d5a3b')});
+}
+function load(p,x){
+ indoor=false;
+ here=p;me.x=x;me.y=520;path=[];keys={};seen=null;stamp(p);$('#card').style.display='none';
+ signs=p.bg==='station'?[
+  {x:1000,y:450,n:'🚄 부산역 정문',t:'KTX를 타고 내리는 곳이에요.'},
+  {x:620,y:580,n:'⛲ 광장 분수',t:'광장에서 잠깐 쉬어 가요.'},
+  {x:1380,y:500,n:'🚇 지하철 입구',t:'도시철도 1호선 부산역이에요.'},
+  {x:1620,y:600,n:'🚕 택시 승강장',t:'어디로 갈까요?'},
+  {x:300,y:600,n:'🏮 차이나타운 방향',t:'길 건너 초량에 차이나타운이 있어요.'}
+ ]:p.sp.map((n,i)=>({x:450+i*550,y:520,n:'📍 '+n,t:`${p.n}에서 둘러볼 곳이에요.`,label:n}));
+}
+function enter(p){mapPos={x:me.x,y:me.y};inside=true;wide=false;load(p,1000);if(p.bg==='station')me.y=540;$('#top').style.display='none';$('#scene').style.display='flex';$('#list').style.display='none';$('#wide').textContent='🔭 전경 보기'}
+$('#back').onclick=()=>{if(indoor){leaveMarket();$('#card').style.display='none';return}inside=false;me.x=here.x;me.y=here.y;near=here;path=[];keys={};$('#top').style.display='flex';$('#scene').style.display='none';$('#card').style.display='none'};
+$('#wide').onclick=()=>{wide=!wide;path=[];$('#card').style.display='none';$('#wide').textContent=wide?'🚶 걷기 화면':'🔭 전경 보기'};
+function updateScene(dt){
+ const sp=280*dt;let dx=(keys.r?1:0)-(keys.l?1:0),dy=(keys.d?1:0)-(keys.u?1:0),moved=false;
+ if(dx||dy){const n=Math.hypot(dx,dy);me.x+=dx*sp/n;me.y+=dy*sp/n;moved=true}
+ else if(path.length){const[tx,ty]=path[0],d=Math.hypot(tx-me.x,ty-me.y);dx=tx-me.x;
+  if(d<=sp){me.x=tx;me.y=ty;path.shift()}else{me.x+=(tx-me.x)/d*sp;me.y+=(ty-me.y)/d*sp}moved=true}
+ // 화면 끝까지 가면 옆 동네로
+ if(indoor&&live&&moved){const last=Math.ceil(live.length/16)-1;if(me.x>=SW-40&&dx>0&&page<last){page++;me.x=80;showPage();return}if(me.x<=40&&dx<0&&page>0){page--;me.x=SW-80;showPage();return}}
+ if(!indoor&&moved&&me.x<=40&&dx<0){const k=keys;load(near2(here,-1),SW-80);keys=k;return}
+ if(!indoor&&moved&&me.x>=SW-40&&dx>0){const k=keys;load(near2(here,1),80);keys=k;return}
+ me.x=Math.max(30,Math.min(SW-30,me.x));me.y=Math.max(430,Math.min(640,me.y));
+ if(moved){me.step+=dt*12;if(dx)me.dir=dx>0?1:-1}
+ const p=signs.find(p=>Math.hypot(p.x-me.x,p.y-me.y)<55)||null;
+ if(p!==seen&&!path.length){seen=p;if(p){keys={};show(p.n,p.t,'계속 걷기')
+  if(p.q){const a=document.createElement('a');a.textContent='🗺️ 지도에서 영업 정보 확인 ↗';a.href='https://map.naver.com/p/search/'+encodeURIComponent(p.q);a.target='_blank';a.rel='noopener';$('#more').appendChild(a)};
+  if(p.label==='서면시장'&&!indoor){const a=document.createElement('a');a.href='#';a.textContent='🚶 시장 안으로 들어가기';a.style.cssText='background:#e5484d;color:#fff;font-weight:700;text-align:center';a.onclick=e=>{e.preventDefault();$('#card').style.display='none';enterMarket()};$('#more').appendChild(a)}}}
+}
+const car=(x,y,col)=>{rect(x,y,100,30,col);rect(x+20,y-20,56,22,col);rect(x+26,y-15,20,13,'#cfe8ff');rect(x+52,y-15,18,13,'#cfe8ff');for(const w of[x+20,x+80]){g.fillStyle='#222';g.beginPath();g.arc(w,y+31,11,0,7);g.fill()}};
+const tri=(x,y,w,h,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x-w,y);g.lineTo(x,y-h);g.lineTo(x+w,y);g.fill()};
+const tree=x=>{rect(x-6,430,12,45,'#8d5a3b');g.fillStyle='#4f9a55';g.beginPath();g.arc(x,418,34,0,7);g.fill()};
+const towers=(list,base)=>{for(const[x,h]of list){rect(x,base-h,70,h,'#d5dde6');for(let y=base-h+12;y<base-20;y+=22)for(let i=8;i<60;i+=20)rect(x+i,y,10,10,'#7f9bb5')}};
+function station(t){
+ for(const x of[200,700,1300,1850])tri(x,380,300,200,'#8fb89a');
+ towers([[60,150],[150,210],[260,120],[1700,170],[1800,230],[1910,140]],400);
+ rect(440,230,1120,170,'#9fc7e0');for(let x=440;x<=1560;x+=56)rect(x,230,4,170,'#eef5fa');for(let y=270;y<400;y+=44)rect(440,y,1120,4,'#eef5fa');
+ g.fillStyle='#e9eef3';g.beginPath();g.moveTo(400,240);g.bezierCurveTo(600,120,800,230,1000,160);g.bezierCurveTo(1200,90,1420,230,1600,180);g.lineTo(1600,230);g.bezierCurveTo(1420,270,1200,150,1000,212);g.bezierCurveTo(800,270,600,180,400,262);g.fill();
+ rect(860,252,280,70,'#1d3f73');g.fillStyle='#fff';text('부산역',1000,282,40);text('BUSAN STATION',1000,309,15);
+ rect(900,330,200,70,'#33506b');rect(998,330,4,70,'#eef5fa');
+}
+function backdrop(t){
+ const bg=here.bg,sea=['beach','sea','bridge','harbor','temple','river'].includes(bg);
+ if(bg==='station')return station(t);
+ if(sea){rect(0,280,SW,120,'#3f8fc4');for(let x=20;x<SW;x+=130)for(const y of[310,350])rect(x+Math.sin(t/600+y)*14+(y%70),y,30,4,'#8cc4e4')}
+ if(bg==='bridge'){rect(300,300,1400,10,'#f4f7fa');for(const x of[700,1300]){rect(x-8,170,16,150,'#f4f7fa');g.strokeStyle='#f4f7fa';g.lineWidth=5;g.beginPath();g.moveTo(x-350,300);g.quadraticCurveTo(x-100,285,x,175);g.quadraticCurveTo(x+100,285,x+350,300);g.stroke()}}
+ if(bg==='beach'){towers([[80,190],[180,250],[1750,220],[1860,170]],340);rect(0,370,SW,40,'#f3dfa6');for(const[x,c]of[[350,'#e5484d'],[800,'#fbbc04'],[1250,'#3b82c4'],[1650,'#e5484d']]){rect(x-2,350,4,45,'#666');tri(x,362,40,24,c)}}
+ if(bg==='sea'){tri(250,400,320,200,'#5f8f5a');tri(1800,400,280,170,'#5f8f5a');rect(1700,170,44,100,'#fff');rect(1694,155,56,20,'#e5484d')}
+ if(bg==='harbor')for(let i=0;i<7;i++){const x=150+i*270;rect(x,350,120,26,i%2?'#e5484d':'#3b6fa8');rect(x+40,326,40,26,'#fff');rect(x+58,280,4,48,'#555')}
+ if(bg==='river'){rect(0,240,SW,45,'#8fb89a');for(let x=40;x<SW;x+=70){rect(x,370,4,30,'#8a8a4a');rect(x-2,362,8,14,'#c9b26b')}}
+ if(bg==='city'){tri(400,380,420,190,'#8fb89a');tri(1500,380,500,210,'#8fb89a');towers([...Array(20)].map((_,i)=>[i*100+10,110+(i*73)%150]),400)}
+ if(bg==='market'){towers([...Array(12)].map((_,i)=>[i*170+30,120+(i*59)%100]),360);for(let i=0;i<14;i++){const x=i*145+10;rect(x,340,120,60,'#f6efe2');rect(x-6,322,132,24,['#e5484d','#2f7d5b','#3b6fa8','#f0772f'][i%4])}}
+ if(bg==='village'){tri(1000,400,1100,260,'#8fb89a');for(let i=0;i<70;i++){const x=80+(i%18)*105+(i/18|0)*30,y=370-(i/18|0)*48;rect(x,y,70,38,['#f28b82','#fbbc04','#81c9fa','#c58af9','#fff'][(i*3)%5]);rect(x-4,y-9,78,11,'#8d5a3b');rect(x+28,y+14,14,24,'#555')}}
+ if(bg==='temple'){tri(150,400,300,190,'#5f8f5a');for(const[x,w]of[[700,120],[1000,180],[1300,110]]){rect(x-w*.7,320,w*1.4,80,'#b3332b');tri(x,325,w,70,'#2f5d50');rect(x-18,348,36,52,'#5a2b20')}}
+ if(bg==='mountain'){tri(500,400,620,330,'#6f9f6a');tri(1400,400,700,280,'#83b07d');towers([...Array(10)].map((_,i)=>[i*200+60,60+(i*37)%70]),400)}
+ if(bg==='airport'){rect(300,310,900,90,'#dfe6ee');for(let x=320;x<1180;x+=60)rect(x,330,40,40,'#7fb0d4');rect(1350,220,30,180,'#aab4c0');rect(1320,195,90,40,'#33506b');g.fillStyle='#000';text('✈️',(t/6)%2200-100,150,90)}
+}
+function drawScene(t){
+ const d=devicePixelRatio||1,vw=innerWidth,vh=innerHeight;
+ const z=cam.z=wide?Math.min(vw/SW,vh/SH):Math.min(vh/SH,Math.max(.55,vw/700));
+ const clamp=(v,max)=>max<0?max/2:Math.max(0,Math.min(max,v));
+ cam.x=clamp(me.x-vw/z/2,SW-vw/z);cam.y=clamp(0,SH-vh/z);
+ g.setTransform(1,0,0,1,0,0);g.fillStyle='#bfe3f7';g.fillRect(0,0,c.width,c.height);
+ g.setTransform(d*z,0,0,d*z,-cam.x*d*z,-cam.y*d*z);
+ if(indoor){drawMarket(t);for(const p of signs){g.fillStyle='#ffd54a';g.beginPath();g.arc(p.x,p.y,9+Math.sin(t/200)*3,0,7);g.fill()}hero(2);return}
+ backdrop(t);
+ rect(0,400,SW,260,['beach','sea'].includes(here.bg)?'#ead9a8':'#d9d2c5');
+ rect(0,660,SW,2000,'#6b7078');for(let x=0;x<SW;x+=90)rect(x,708,45,5,'#ffd54a');
+ car((t/8)%(SW+200)-100,675,'#3b82c4');
+ if(here.bg==='station'){
+  g.fillStyle='#b8b0a2';g.beginPath();g.ellipse(620,540,110,34,0,0,7);g.fill();g.fillStyle='#6cc0e8';g.beginPath();g.ellipse(620,536,92,25,0,0,7);g.fill();
+  g.strokeStyle='#fff';g.lineWidth=4;for(let i=-2;i<=2;i++){g.beginPath();g.moveTo(620,532);g.quadraticCurveTo(620+i*22,450+Math.sin(t/200+i)*8,620+i*38,532);g.stroke()}
+  for(const x of[380,800,1200,1500,1880])tree(x);
+  rect(1325,420,110,55,'#4b5563');rect(1315,408,130,16,'#f0772f');g.fillStyle='#fff';text('🚇 1호선',1380,448,20);
+  car(1640,632,'#f2a93b');rect(1596,540,6,80,'#555');rect(1570,520,60,28,'#1d2b3a');g.fillStyle='#fff';text('택시',1600,534,17);
+  rect(235,470,16,110,'#b3332b');rect(359,470,16,110,'#b3332b');rect(215,450,180,30,'#b3332b');rect(205,436,200,14,'#2f7d5b');g.fillStyle='#ffd54a';text('차이나타운',305,466,18);
+ }else{
+  for(const x of[220,720,1270,1780])tree(x);
+  for(const s of signs){rect(s.x-3,450,6,55,'#555');g.font='bold 22px system-ui';const w=g.measureText(s.label).width+30;rect(s.x-w/2,416,w,40,'#1d2b3a');g.fillStyle='#fff';text(s.label,s.x,437,22)}
+  g.fillStyle='#1d2b3a';text(`${here.e} ${here.n}`,me.x,200,44);
+ }
+ for(const[x,label]of[[110,'◀ '+near2(here,-1).n],[SW-110,near2(here,1).n+' ▶']]){g.font='bold 22px system-ui';const w=g.measureText(label).width+24;rect(x-w/2,592,w,40,'#fff');g.fillStyle='#1d2b3a';text(label,x,613,22)}
+ for(const p of signs){g.fillStyle='#ffd54a';g.beginPath();g.arc(p.x,p.y,9+Math.sin(t/200)*3,0,7);g.fill()}
+ hero(2);
+}
+let prevT=0;function loop(t){const dt=Math.min(.05,(t-prevT)/1000);prevT=t;if(inside){updateScene(dt);drawScene(t)}else{update(dt);draw(t)}requestAnimationFrame(loop)}
+hud();show('🌊 부산 한 바퀴','가고 싶은 곳을 터치하거나 방향키로 걸어 보세요. 부산 16개 구·군의 동네 25곳이 있어요.','출발하기');
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
