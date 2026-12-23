@@ -29,6 +29,12 @@ export async function onRequestGet({ env, request }) {
       const body = await call('storeListInDong', { divId: 'adongCd', key: dong, pageNo: no, numOfRows: 1000 });
       return json({ stores: (body.items || []).map(shape), total: body.totalCount || 0 }, 200, 'public, max-age=86400');
     }
+    const lat = +p.get('lat'), lng = +p.get('lng');
+    if (lat || lng) { // 명소 주변 500m
+      if (!(lat > 34.8 && lat < 35.5 && lng > 128.7 && lng < 129.4) || !/^\d{1,3}$/.test(no)) return json({ error: '부산 밖의 좌표' }, 400);
+      const body = await call('storeListInRadius', { cx: lng, cy: lat, radius: 500, pageNo: no, numOfRows: 1000 });
+      return json({ stores: (body.items || []).map(shape), total: body.totalCount || 0 }, 200, 'public, max-age=86400');
+    }
     let items = [];
     for (let page = 1; page <= 5; page++) {
       const q = new URLSearchParams({ serviceKey: env.DATA_GO_KR_KEY, type: 'json', pageNo: page, numOfRows: 1000, cx: MARKET.cx, cy: MARKET.cy, radius: MARKET.radius });
