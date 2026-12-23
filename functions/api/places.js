@@ -1,0 +1,38 @@
+// 카카오 로컬 API: 지도 주변 가게. 인증키는 Secret KAKAO_REST_KEY. 결과는 저장하지 않고 실시간으로만 전달합니다.
+const CATS = ['FD6', 'CE7', 'CS2', 'PM9', 'HP8']; // 음식점, 카페, 편의점, 약국, 병원
+
+export async function onRequestGet({ env, request }) {
+  const json = (body, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+  if (!env.KAKAO_REST_KEY) return json({ error: '카카오 키가 설정되지 않았습니다.' }, 500);
+  const p = new URL(request.url).searchParams, lat = +p.get('lat'), lng = +p.get('lng');
+  if (!(lat > 34.8 && lat < 35.5 && lng > 128.7 && lng < 129.4)) return json({ error: '부산 밖의 좌표' }, 400);
+
+  const found = new Map();
+  let calls = 0;
+  const LIMIT = 40; // Workers 요청당 외부 호출 한도(무료 50) 안에서
+  async function search(code, [x1, y1, x2, y2], depth) {
+    for (let page = 1; page <= 3 && calls < LIMIT; page++) {
+      calls++;
+      const q = new URLSearchParams({ category_group_code: code, rect: [x1, y1, x2, y2].join(','), page, size: 15 });
+      const r = await fetch('https://dapi.kakao.com/v2/local/search/category.json?' + q, { headers: { Authorization: 'KakaoAK ' + env.KAKAO_REST_KEY } });
+      const d = await r.json();
+      if (!r.ok) throw new Error(`카카오 API 오류 (${r.status}) ${d.message || d.msg || ''}`);
+      for (const s of d.documents) found.set(s.id, { name: s.place_name, type: s.category_name.split(' > ').pop(), address: s.road_address_name || s.address_name, lat: +s.y, lng: +s.x, url: s.place_url });
+      // 45곳이 넘으면 구역을 넷으로 나눠 다시 검색
+      if (page === 1 && d.meta.total_count > 45 && depth < 2) {
+        const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+        for (const box of [[x1, y1, mx, my], [mx, y1, x2, my], [x1, my, mx, y2], [mx, my, x2, y2]]) await search(code, box, depth + 1);
+        return;
+      }
+      if (d.meta.is_end) return;
+    }
+  }
+  try {
+    const box = [lng - 0.0025, lat - 0.002, lng + 0.0025, lat + 0.002];
+    for (const code of CATS) await search(code, box, 0);
+    return json({ stores: [...found.values()] });
+  } catch (e) {
+    return json({ error: String(e.message).replaceAll(env.KAKAO_REST_KEY, '***') }, 502);
+  }
+}
