@@ -35,6 +35,11 @@ button{pointer-events:auto;border:0;cursor:pointer;font:inherit;color:inherit}
 .me div{position:relative;width:100%;height:100%}
 .me div:before{content:"";position:absolute;left:4px;top:11px;width:32px;height:20px;border-radius:50%;background:#e5484d;border:2px solid #fff}
 .me i{position:absolute;left:10px;top:7px;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 50% 10%,#f5c9a0 30%,#3b2a20 34%);border:2px solid #fff}
+.me.back{width:64px;height:120px}
+.me.back div{transform:none!important}
+.me.back div:before{left:8px;top:32px;width:44px;height:52px;border-radius:20px 20px 10px 10px}
+.me.back div:after{content:"";position:absolute;left:18px;top:84px;width:12px;height:32px;border-radius:6px;background:#2f3b52;box-shadow:20px 0 #2f3b52}
+.me.back i{left:16px;top:2px;width:30px;height:30px;background:#3b2a20}
 </style>
 </head>
 <body>
@@ -42,7 +47,7 @@ button{pointer-events:auto;border:0;cursor:pointer;font:inherit;color:inherit}
 <canvas id="c" aria-label="부산 지도. 방향키나 터치로 캐릭터를 움직입니다."></canvas>
 <canvas id="c3" style="position:fixed;inset:0;pointer-events:none;display:none"></canvas>
 <div id="top"><div class="chip" id="count"></div><button class="chip" id="all">🗺️ 전체</button><button class="chip" id="town">🏘️ 동네 가게</button><button class="chip" id="menu">📍 명소 목록</button></div>
-<button class="chip" id="view">👁️ 1인칭</button>
+<button class="chip" id="view">🎮 3인칭</button>
 <div id="list"></div>
 <div id="joy" aria-label="이동 조이스틱"><i></i></div>
 <div id="scene"><button class="chip" id="back">← 부산 지도</button><button class="chip" id="wide">🔭 전경 보기</button></div>
@@ -134,9 +139,9 @@ function dir(dt){const x=(keys.r?1:0)-(keys.l?1:0),y=(keys.d?1:0)-(keys.u?1:0);
   if(!fp)return[x,y];yaw+=x*1.8*dt;return y?[-Math.sin(yaw)*y,Math.cos(yaw)*y]:[0,0]}
 function face(x,y){if(fp&&path.length&&(x||y))yaw=Math.atan2(x,-y)}
 function fpCam(){const x=Math.sin(yaw),y=-Math.cos(yaw),at=k=>new maplibregl.LngLat(...toLL(me.x+x*k,me.y+y*k));
-  gmap.jumpTo(gmap.calculateCameraOptionsFromTo(at(-.6),5,at(2.5),0))}
-$('#view').onclick=e=>{fp=!fp;e.target.textContent=fp?'🗺️ 위에서 보기':'👁️ 1인칭';path=[];keys={};overview=false;$('#all').textContent='🗺️ 전체';
-  if(onMap){meEl.style.visibility=fp?'hidden':'';if(!fp)gmap.jumpTo({center:toLL(me.x,me.y),zoom:walkAt?17.8:17,pitch:walkAt?52:45,bearing:0});else gmap.setBearing(0)}};
+  gmap.jumpTo(gmap.calculateCameraOptionsFromTo(at(-1.7),9,at(1.6),0))}
+$('#view').onclick=e=>{fp=!fp;e.target.textContent=fp?'🗺️ 위에서 보기':'🎮 3인칭';path=[];keys={};overview=false;$('#all').textContent='🗺️ 전체';
+  if(onMap){meEl.classList.toggle('back',fp);meMk.setOffset(fp?[0,-40]:[0,0]);if(!fp)gmap.jumpTo({center:toLL(me.x,me.y),zoom:walkAt?17.8:17,pitch:walkAt?52:45,bearing:0});else gmap.setBearing(0)}};
 function update(dt){
  const end=path.at(-1),sp=(!onMap?220:keys.u||keys.d||keys.l||keys.r||!end?(fp?2:12):Math.max(12,Math.hypot(end[0]-me.x,end[1]-me.y)*1.5))*dt;let[dx,dy]=dir(dt),moved=false;
  if(dx||dy){const n=Math.hypot(dx,dy);dx*=sp/n;dy*=sp/n;
@@ -401,7 +406,7 @@ function build(){if(shops){S3.remove(shops);shops.traverse(o=>{if(o.material){o.
 function draw3(){if(drawn!==signs)build();
  fit(C3);
  man.position.set(X(me.x),Math.abs(Math.sin(me.step))*.08,Z(me.y));
- const k=Math.max(1,Math.min(1.35,1/C3.aspect));const edge=Math.max(0,Math.min(9,(C3.aspect-.6)*8)),cx=Math.max(edge,Math.min(40-edge,X(me.x))); /* 좁은 화면은 캐릭터를 가운데에 */if(room){const h=Math.max(12,11/C3.aspect);C3.position.set(20,h,h*.75);C3.lookAt(20,0,0)}else{C3.position.set(cx,11*k,Z(me.y)+9*k);C3.lookAt(cx,0,Z(me.y)-.5)};man.visible=!fp;if(fp){const x=X(me.x),z=Z(me.y);C3.position.set(x,1.7,z);C3.lookAt(x+Math.sin(yaw)*5,1.3,z-Math.cos(yaw)*5)}R.render(S3,C3)}
+ const k=Math.max(1,Math.min(1.35,1/C3.aspect));const edge=Math.max(0,Math.min(9,(C3.aspect-.6)*8)),cx=Math.max(edge,Math.min(40-edge,X(me.x))); /* 좁은 화면은 캐릭터를 가운데에 */if(room){const h=Math.max(12,11/C3.aspect);C3.position.set(20,h,h*.75);C3.lookAt(20,0,0)}else{C3.position.set(cx,11*k,Z(me.y)+9*k);C3.lookAt(cx,0,Z(me.y)-.5)};man.rotation.y=fp?Math.PI/2-yaw:0;if(fp){const x=X(me.x),z=Z(me.y),a=Math.sin(yaw),b=-Math.cos(yaw),o=.7;/* o: 어깨 너머로 보이게 옆으로 */C3.position.set(x-a*3.6-b*o,2.9,z-b*3.6+a*o);C3.lookAt(x+a*4-b*o,1.1,z+b*4+a*o)}R.render(S3,C3)}
 function hit(e,cam=C3,k=50,off=530){const r=new THREE.Raycaster();r.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);
  const v=r.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());return v&&[v.x*k,v.z*k+off]}
 function fit(cam){const a=innerWidth/innerHeight;if(R.w!==innerWidth||R.h!==innerHeight){R.w=innerWidth;R.h=innerHeight;R.setPixelRatio(Math.min(2,devicePixelRatio||1));R.setSize(R.w,R.h)}if(cam.aspect!==a){cam.aspect=a;cam.updateProjectionMatrix()}}
