@@ -25,10 +25,12 @@ button{pointer-events:auto;border:0;cursor:pointer;font:inherit;color:inherit}
 </head>
 <body>
 <canvas id="c" aria-label="부산 지도. 방향키나 터치로 캐릭터를 움직입니다."></canvas>
+<canvas id="c3" style="position:fixed;inset:0;pointer-events:none;display:none"></canvas>
 <div id="top"><div class="chip" id="count"></div><button class="chip" id="all">🗺️ 전체</button><button class="chip" id="town">🏘️ 동네 가게</button><button class="chip" id="menu">📍 명소 목록</button></div>
 <div id="list"></div>
 <div id="scene"><button class="chip" id="back">← 부산 지도</button><button class="chip" id="wide">🔭 전경 보기</button></div>
 <div id="card" role="dialog"><h2></h2><p></p><div id="more"></div><button></button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const W=2400,H=1800,S=20,GW=W/S,GH=H/S;
 // [이름,x,y,아이콘,구·군,배경,설명,걷기 화면의 장소들]
@@ -102,7 +104,7 @@ $('#all').onclick=()=>{overview=!overview;path=[];$('#card').style.display='none
 $('#menu').onclick=()=>{const l=$('#list');if(l.style.display==='block'){l.style.display='none';return}
  l.innerHTML='';for(const p of places){const b=document.createElement('button');b.innerHTML=`<span>${p.e} ${p.n} <small>${p.gu}</small></span><span>${got.has(p.n)?'✅':''}</span>`;
  b.onclick=()=>{overview=false;$('#all').textContent='🗺️ 전체';l.style.display='none';$('#card').style.display='none';near=null;path=findPath(me.x,me.y,p.x,p.y)};l.appendChild(b)}l.style.display='block'};
-function tap(e){$('#list').style.display='none';$('#card').style.display='none';if(overview){const x=e.clientX/cam.z+cam.x,y=e.clientY/cam.z+cam.y;overview=false;$('#all').textContent='🗺️ 전체';path=findPath(me.x,me.y,x,y);return}if(inside){if(!wide)path=[[e.clientX/cam.z+cam.x,e.clientY/cam.z+cam.y]];return}path=findPath(me.x,me.y,e.clientX/cam.z+cam.x,e.clientY/cam.z+cam.y)}
+function tap(e){if(inside&&indoor&&R){$('#list').style.display=$('#card').style.display='none';const h=hit(e);if(h)path=[h];return}$('#list').style.display='none';$('#card').style.display='none';if(overview){const x=e.clientX/cam.z+cam.x,y=e.clientY/cam.z+cam.y;overview=false;$('#all').textContent='🗺️ 전체';path=findPath(me.x,me.y,x,y);return}if(inside){if(!wide)path=[[e.clientX/cam.z+cam.x,e.clientY/cam.z+cam.y]];return}path=findPath(me.x,me.y,e.clientX/cam.z+cam.x,e.clientY/cam.z+cam.y)}
 c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);tap(e)});
 let last=0;c.addEventListener('pointermove',e=>{if(e.buttons&&!overview&&!wide&&e.timeStamp-last>120){last=e.timeStamp;tap(e)}});
 const map={ArrowUp:'u',KeyW:'u',ArrowDown:'d',KeyS:'d',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r'};
@@ -192,8 +194,12 @@ const spot={'서면':[35.1578,129.0594],'부산역':[35.1152,129.0414],'남포�
 function openStreet(t,stores){town=t;live=stores;page=0;inside=indoor=true;wide=false;me.x=90;me.y=540;path=[];keys={};
  $('#list').style.display=$('#top').style.display='none';$('#scene').style.display='flex';$('#back').textContent='← 부산 지도';showPage();
  show('🏘️ '+t.name,`가게 ${t.total}곳. 오른쪽 끝으로 가면 다음 가게가 나와요.`,'둘러보기')}
-async function enterSpot(p){const[lat,lng]=spot[p.n],q=`lat=${lat}&lng=${lng}`;show(p.n,'가게를 불러오는 중…','닫기');
- try{const d=await api(q);if(!d.stores.length)throw new Error('주변에 조회된 가게가 없어요');stamp(p);openStreet({name:p.n+' 주변',q,total:d.total,next:2},d.stores)}
+async function enterSpot(p,label){const[lat,lng]=spot[p.n],q=`lat=${lat}&lng=${lng}`;show(p.n,'가게를 불러오는 중…','닫기');
+ const kw=[[/국밥/,/국밥/],[/카페/,/카페|커피/],[/곱창/,/곱창|막창/],[/꼼장어/,/장어/],[/파전/,/파전|전집/],[/수산|전어/,/수산|횟집|회센터/]].find(([r])=>r.test(label||''))?.[1];
+ try{const d=await api(q);let list=d.stores,total=d.total,name=p.n+' 주변';
+  if(kw){for(let n=2;n<=5&&list.length<total;n++)list=list.concat((await api(q+'&page='+n)).stores);
+   list=list.filter(s=>kw.test(s.name+' '+s.type));total=list.length;name=p.n+' 주변 · '+label}
+  if(!list.length)throw new Error('주변에 조회된 가게가 없어요');stamp(p);openStreet({name,q,total,next:2},list)}
  catch(e){show('가게를 못 불러왔어요',e.message,'닫기')}}
 async function nextDong(){const t=town;if(busy)return;busy=true;keys={};path=[];
  try{let{g:gi,dongs,i}=t;if(++i>=dongs.length){gi=(gi+1)%gus.length;dongs=(await api('gu='+gus[gi][1])).dongs;i=0}
@@ -233,6 +239,7 @@ $('#back').onclick=()=>{if(indoor){leaveMarket();$('#card').style.display='none'
 $('#wide').onclick=()=>{wide=!wide;path=[];$('#card').style.display='none';$('#wide').textContent=wide?'🚶 걷기 화면':'🔭 전경 보기'};
 function updateScene(dt){
  const sp=280*dt;let dx=(keys.r?1:0)-(keys.l?1:0),dy=(keys.d?1:0)-(keys.u?1:0),moved=false;
+ if(indoor&&R){dx=(keys.u?1:0)-(keys.d?1:0);dy=(keys.r?1:0)-(keys.l?1:0)}
  if(dx||dy){const n=Math.hypot(dx,dy);me.x+=dx*sp/n;me.y+=dy*sp/n;moved=true}
  else if(path.length){const[tx,ty]=path[0],d=Math.hypot(tx-me.x,ty-me.y);dx=tx-me.x;
   if(d<=sp){me.x=tx;me.y=ty;path.shift()}else{me.x+=(tx-me.x)/d*sp;me.y+=(ty-me.y)/d*sp}moved=true}
@@ -246,6 +253,7 @@ function updateScene(dt){
  const p=signs.find(p=>Math.hypot(p.x-me.x,p.y-me.y)<55)||null;
  if(p!==seen&&!path.length){seen=p;if(p){keys={};show(p.n,p.t,'계속 걷기')
   if(p.v){const b=document.createElement('a');b.href='#';b.textContent='🚪 가게에 들어가 보기';b.onclick=e=>{e.preventDefault();visit(p.v);const m=document.createElement('a');m.textContent='🗺️ 지도·거리뷰로 실제 모습 보기 ↗';m.href='https://map.naver.com/p/search/'+encodeURIComponent(p.q);m.target='_blank';m.rel='noopener';$('#more').appendChild(m)};$('#more').appendChild(b)}
+  if(!indoor&&p.label&&p.label!=='서면시장'){const b=document.createElement('a');b.href='#';b.textContent='🏪 이곳 가게 보기';b.style.cssText='background:#e5484d;color:#fff;font-weight:700;text-align:center';b.onclick=e=>{e.preventDefault();$('#card').style.display='none';enterSpot(here,p.label)};$('#more').appendChild(b)}
   if(p.q){const a=document.createElement('a');a.textContent='🗺️ 지도에서 영업 정보 확인 ↗';a.href='https://map.naver.com/p/search/'+encodeURIComponent(p.q);a.target='_blank';a.rel='noopener';$('#more').appendChild(a)};
   if(p.label==='서면시장'&&!indoor){const a=document.createElement('a');a.href='#';a.textContent='🚶 시장 안으로 들어가기';a.style.cssText='background:#e5484d;color:#fff;font-weight:700;text-align:center';a.onclick=e=>{e.preventDefault();$('#card').style.display='none';enterMarket()};$('#more').appendChild(a)}}}
 }
@@ -305,7 +313,32 @@ function drawScene(t){
  for(const p of signs){g.fillStyle='#ffd54a';g.beginPath();g.arc(p.x,p.y,9+Math.sin(t/200)*3,0,7);g.fill()}
  hero(2);
 }
-let prevT=0;function loop(t){const dt=Math.min(.05,(t-prevT)/1000);prevT=t;if(inside){updateScene(dt);drawScene(t)}else{update(dt);draw(t)}requestAnimationFrame(loop)}
+// ---------- 3D 가게 거리 ----------
+let R=null,S3,C3,man,shops,drawn;
+try{R=new THREE.WebGLRenderer({canvas:$('#c3'),antialias:true})}catch(e){}
+const X=x=>x/50,Z=y=>(y-530)/50;
+function box(p,w,h,d,col,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:col}));m.position.set(x,y,z);p.add(m);return m}
+function board(p,s,w,x,y,z){const cv=document.createElement('canvas');cv.width=512;cv.height=128;const k=cv.getContext('2d');k.fillStyle='#1d2b3a';k.fillRect(0,0,512,128);k.fillStyle='#fff';k.font='bold 56px system-ui';k.textAlign='center';k.textBaseline='middle';k.fillText(s,256,68,490);
+ const m=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv)}));m.scale.set(w,w/4,1);m.position.set(x,y,z);p.add(m)}
+if(R){S3=new THREE.Scene();S3.background=new THREE.Color('#bfe3f7');S3.fog=new THREE.Fog('#bfe3f7',20,55);C3=new THREE.PerspectiveCamera(65,1,.1,100);
+ S3.add(new THREE.HemisphereLight('#fff','#776655',1));
+ box(S3,80,.2,7,'#cfc6b8',20,-.1,0);box(S3,80,.2,30,'#8a8f98',20,-.3,0);
+ man=new THREE.Group();box(man,.5,.7,.6,'#e5484d',0,1,0);box(man,.45,.45,.45,'#ffd9b3',0,1.6,0);box(man,.5,.15,.5,'#3b2a20',0,1.88,0);box(man,.2,.65,.2,'#2f3b52',0,.32,-.18);box(man,.2,.65,.2,'#2f3b52',0,.32,.18);S3.add(man)}
+function build(){if(shops){S3.remove(shops);shops.traverse(o=>{if(o.material){o.material.map&&o.material.map.dispose();o.material.dispose()}o.geometry&&o.isMesh&&o.geometry.dispose()})}
+ shops=new THREE.Group();S3.add(shops);drawn=signs;
+ signs.forEach((s,i)=>{const side=s.top?-1:1,x=X(s.x),h=3+(i*7)%3;
+  box(shops,3.6,h,2,['#f6efe2','#e8d5c4','#d9e4ec','#efe3d0'][i%4],x,h/2,side*4.5);
+  box(shops,3.4,.25,.8,['#e5484d','#2f7d5b','#3b6fa8','#f0772f'][i%4],x,2.3,side*3.2);
+  box(shops,1,1.7,.1,'#5a3b2a',x-.8,.85,side*3.47);box(shops,1.4,1,.1,'#7fb0d4',x+.8,1.3,side*3.47);
+  board(shops,`${s.e} ${s.label}`,3.2,x,2.9,side*3);
+  box(shops,.3,.3,.3,'#ffd54a',x,.2,Z(s.y))})}
+function draw3(){if(drawn!==signs)build();
+ if(C3.aspect!==innerWidth/innerHeight||!R.sized){R.sized=1;R.setSize(innerWidth,innerHeight);C3.aspect=innerWidth/innerHeight;C3.updateProjectionMatrix()}
+ man.position.set(X(me.x),Math.abs(Math.sin(me.step))*.08,Z(me.y));
+ C3.position.set(X(me.x)-5,3.6,Z(me.y)*.4);C3.lookAt(X(me.x)+5,1,Z(me.y)*.4);R.render(S3,C3)}
+function hit(e){const r=new THREE.Raycaster();r.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},C3);
+ const v=r.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());return v&&[v.x*50,v.z*50+530]}
+let prevT=0;function loop(t){const dt=Math.min(.05,(t-prevT)/1000);prevT=t;if(inside){updateScene(dt);drawScene(t)}else{update(dt);draw(t)}const on=!!(R&&inside&&indoor);$('#c3').style.display=on?'block':'none';$('#wide').style.display=on?'none':'';if(on){draw3()}requestAnimationFrame(loop)}
 hud();show('🌊 부산 한 바퀴','가고 싶은 곳을 터치하거나 방향키로 걸어 보세요. 부산 16개 구·군의 동네 25곳이 있어요.','출발하기');
 requestAnimationFrame(loop);
 </script>
