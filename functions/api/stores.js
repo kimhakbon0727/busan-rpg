@@ -21,6 +21,7 @@ export async function onRequestGet({ env, request }) {
   if (!env.DATA_GO_KR_KEY) return json({ error: '인증키가 설정되지 않았습니다.' }, 500);
   const p = new URL(request.url).searchParams;
   const gu = p.get('gu'), dong = p.get('dong'), no = p.get('page') || '1';
+  const size = p.get('size') === '1000' ? 1000 : 200; // 처음 화면을 빨리 띄우려고 200곳씩
   const call = async (path, params) => {
     const r = await retry(`${API.replace('storeListInRadius', path)}?${new URLSearchParams({ serviceKey: env.DATA_GO_KR_KEY, type: 'json', ...params })}`);
     const text = await r.text();
@@ -39,13 +40,13 @@ export async function onRequestGet({ env, request }) {
     }
     if (dong) { // 행정동의 가게, 1000곳씩
       if (!/^26\d{6,8}$/.test(dong) || !/^\d{1,3}$/.test(no)) return json({ error: '잘못된 동 코드' }, 400);
-      const body = await call('storeListInDong', { divId: 'adongCd', key: dong, pageNo: no, numOfRows: 1000 });
+      const body = await call('storeListInDong', { divId: 'adongCd', key: dong, pageNo: no, numOfRows: size });
       return json({ stores: (body.items || []).map(shape), total: body.totalCount || 0 }, 200, 'public, max-age=86400');
     }
     const lat = +p.get('lat'), lng = +p.get('lng');
     if (lat || lng) { // 명소 주변 500m
       if (!(lat > 34.8 && lat < 35.5 && lng > 128.7 && lng < 129.4) || !/^\d{1,3}$/.test(no)) return json({ error: '부산 밖의 좌표' }, 400);
-      const body = await call('storeListInRadius', { cx: lng, cy: lat, radius: 500, pageNo: no, numOfRows: 1000 });
+      const body = await call('storeListInRadius', { cx: lng, cy: lat, radius: 500, pageNo: no, numOfRows: size });
       return json({ stores: (body.items || []).map(shape), total: body.totalCount || 0 }, 200, 'public, max-age=86400');
     }
     let items = [];

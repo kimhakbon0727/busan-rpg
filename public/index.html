@@ -187,7 +187,9 @@ function leaveMarket(){$('#back').textContent='← 부산 지도';indoor=false;i
 // ---------- 구·동별 가게 ----------
 let town=null;
 const gus='중구 26110,서구 26140,동구 26170,영도구 26200,부산진구 26230,동래구 26260,남구 26290,북구 26320,해운대구 26350,사하구 26380,금정구 26410,강서구 26440,연제구 26470,수영구 26500,사상구 26530,기장군 26710'.split(',').map(s=>s.split(' '));
-async function api(q){const r=await fetch('/api/stores?'+q),d=await r.json();if(!r.ok)throw new Error(d.error);return d}
+const memo=new Map(); // 한 번 본 곳은 다시 받지 않음
+function api(q){if(!memo.has(q)){const job=fetch('/api/stores?'+q).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error);return d});memo.set(q,job);job.catch(()=>memo.delete(q))}
+ return memo.get(q).then(d=>({...d,stores:d.stores&&[...d.stores]}))}
 function pick(title,items){const l=$('#list');l.innerHTML='';const h=document.createElement('button');h.textContent=title;h.style.fontWeight=700;l.appendChild(h);
  for(const[label,fn]of items){const b=document.createElement('button');b.textContent=label;b.onclick=fn;l.appendChild(b)}l.style.display='block'}
 $('#town').onclick=()=>{$('#card').style.display='none';pick('구·군 선택',gus.map(([n,code])=>[n,()=>pickDong(n,code)]))};
@@ -199,8 +201,8 @@ function openStreet(t,stores){town=t;live=stores;page=0;inside=indoor=true;wide=
  show('🏘️ '+t.name,`가게 ${t.total}곳. 오른쪽 끝으로 가면 다음 가게가 나와요.`,'둘러보기')}
 async function enterSpot(p,label){const[lat,lng]=spot[p.n],q=`lat=${lat}&lng=${lng}`;show(p.n,'가게를 불러오는 중…','닫기');
  const kw=[[/국밥/,/국밥/],[/카페/,/카페|커피/],[/곱창/,/곱창|막창/],[/꼼장어/,/장어/],[/파전/,/파전|전집/],[/수산|전어/,/수산|횟집|회센터/]].find(([r])=>r.test(label||''))?.[1];
- try{const d=await api(q);let list=d.stores,total=d.total,name=p.n+' 주변';
-  if(kw){for(let n=2;n<=5&&list.length<total;n++)list=list.concat((await api(q+'&page='+n)).stores);
+ try{const big=kw?q+'&size=1000':q,d=await api(big);let list=d.stores,total=d.total,name=p.n+' 주변';
+  if(kw){const rest=Array.from({length:Math.min(5,Math.ceil(total/1000))-1},(_,i)=>api(big+'&page='+(i+2)));for(const r of await Promise.all(rest))list=list.concat(r.stores);
    list=list.filter(s=>kw.test(s.name+' '+s.type));total=list.length;name=p.n+' 주변 · '+label}
   if(!list.length)throw new Error('주변에 조회된 가게가 없어요');stamp(p);openStreet({name,q,total,next:2},list)}
  catch(e){show('가게를 못 불러왔어요',e.message,'닫기')}}
