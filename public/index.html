@@ -160,7 +160,7 @@ async function paveGround(x,z){const{vworldKey}=await config;if(!vworldKey)retur
  const lngOf=i=>i/N*360-180,latOf=j=>Math.atan(Math.sinh(Math.PI*(1-2*j/N)))*180/Math.PI,keep=new Set();
  for(let i=tx-3;i<=tx+3;i++)for(let j=ty-3;j<=ty+3;j++){const k=i+','+j;keep.add(k);if(tiles.has(k))continue;tiles.set(k,null);
   loader.load(`https://api.vworld.kr/req/wmts/1.0.0/${vworldKey}/Satellite/${Z}/${j}/${i}.jpeg`,map=>{if(my!==ticket||!tiles.has(k))return map.dispose();map.anisotropy=8;
-   const[a,c]=toXZ(latOf(j),lngOf(i)),[b,d]=toXZ(latOf(j+1),lngOf(i+1)),m=new T.Mesh(new T.PlaneGeometry(b-a,d-c),new T.MeshLambertMaterial({map}));
+   const[a,c]=toXZ(latOf(j),lngOf(i)),[b,d]=toXZ(latOf(j+1),lngOf(i+1)),m=new T.Mesh(new T.PlaneGeometry(b-a,d-c),new T.MeshLambertMaterial({map,color:'#b4b4b4'})); // 조명에 하얗게 날아가지 않게 어둡게
    m.rotation.x=-Math.PI/2;m.position.set((a+b)/2,.02,(c+d)/2);m.receiveShadow=true;S.add(m);tiles.set(k,m)})}
  for(const[k,m]of tiles)if(!keep.has(k)){dropTile(m);tiles.delete(k)}}
 function dropTile(m){if(m){S.remove(m);m.geometry.dispose();m.material.map.dispose();m.material.dispose()}}
@@ -360,7 +360,7 @@ function collide(p,ox,oz){
  if(hitAt(p.x,p.z,.35)&&!hitAt(ox,oz,.35)){if(!hitAt(p.x,oz,.35))p.z=oz;else if(!hitAt(ox,p.z,.35))p.x=ox;else{p.x=ox;p.z=oz}} // 벽을 따라 미끄러짐
  if(landmark){const dx=p.x-landmark.x,dz=p.z-landmark.z,d=Math.hypot(dx,dz);if(d<2.2&&d>0){p.x=landmark.x+dx*2.2/d;p.z=landmark.z+dz*2.2/d}}}
 let prev=0,tick=0,lift=.32;
-function camBlocked(p,a){const h=dist*Math.cos(a),up=dist*Math.sin(a);for(let u=.1;u<=1;u+=.05){const b=hitAt(p.x+Math.sin(yaw)*h*u,p.z+Math.cos(yaw)*h*u,.3);if(b&&b.h>1.35+up*u)return Math.max(.2,u-.08)}return 1}
+function camBlocked(p,a){const h=dist*Math.cos(a),up=dist*Math.sin(a);for(let u=.1;u<=1;u+=.05){const b=hitAt(p.x+Math.sin(yaw)*h*u,p.z+Math.cos(yaw)*h*u,.3);if(b&&b.h+(u>.3?2.5:0)>1.35+up*u)return Math.max(.2,u-.08)}return 1}
 function loop(t){const dt=Math.min(.05,(t-prev)/1000);prev=t;const p=me.g.position;
  let x=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joyV[0],y=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0)+joyV[1];
  const n=Math.hypot(x,y),speed=!driving&&n>.15?((runOn||keys.ShiftLeft||keys.ShiftRight)?4.6:1.8)*Math.min(1,n):0,ox=p.x,oz=p.z;
