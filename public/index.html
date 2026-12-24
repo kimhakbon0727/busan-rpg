@@ -28,6 +28,7 @@ button{cursor:pointer;font-weight:700}
 @media(max-width:520px){#bMenu{top:128px}#btns{top:174px}}
 #pad{position:fixed;right:10px;bottom:calc(24px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,108px);gap:8px;direction:rtl}
 #pad button{position:static;height:56px;padding:4px;font-size:13px;direction:ltr;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+@media(pointer:coarse){#pad{grid-template-columns:repeat(2,64px)}#pad button{height:64px;border-radius:50%;font-size:28px}}
 </style></head><body>
 <canvas id="c" aria-label="3D 부산 RPG 화면"></canvas>
 <div class="win" id="stat"><b id="lv"></b><div id="bar"><i></i></div><div id="area"></div><div id="quest"></div><div id="job"></div></div>
@@ -146,7 +147,7 @@ function go(p){
  if(places.includes(p)&&!stamps.has(p.n)){stamps.add(p.n);save('busan',[...stamps]);gain(50)}
  resetCars();job=null;close();$('#area').textContent=`📍 ${p.n} · 도장 ${stamps.size}/${places.length}`;$('#quest').textContent='마을을 불러오는 중…';
  pin(p,ticket);
- say(`${p.n}에 도착했어요`,'길잡이에게 말을 걸거나 가게 문 앞으로 가 보세요. 이동은 WASD·방향키, 달리기는 Shift, 말 걸기는 E, 화면을 끌면 시점이 돌아갑니다.')}
+ say(`${p.n}에 도착했어요`,matchMedia('(pointer:coarse)').matches?'길잡이에게 말을 걸거나 가게 문 앞으로 가 보세요. 왼쪽 조이스틱으로 이동하고, 화면을 끌면 시점이 돌아갑니다.':'길잡이에게 말을 걸거나 가게 문 앞으로 가 보세요. 이동은 WASD·방향키, 달리기는 Shift, 말 걸기는 E, 화면을 끌면 시점이 돌아갑니다.')}
 
 // 검색했거나 꼭 보여야 하는 장소: 업종과 상관없이 건물을 세움
 async function pin(p,my){const put=s=>{shops.set(s.url||s.name,{type:'장소',address:'',...s,url:s.url||'https://map.kakao.com/link/map/'+encodeURIComponent(s.name)+','+s.lat+','+s.lng,cat:'PIN',pin:true})};
@@ -211,8 +212,8 @@ function resetCars(){cars.forEach(c=>S.remove(c.g));driving=null;wanted=calm=cau
 function blocked(c,dir){const fx=Math.sin(c.a)*dir,fz=Math.cos(c.a)*dir,list=[...(c===driving?[]:npcs.map(n=>n.g)),...cars.filter(o=>o!==c).map(o=>o.g)];if(!driving)list.push(me.g);
  return list.some(o=>{const dx=o.position.x-c.g.position.x,dz=o.position.z-c.g.position.z,f=dx*fx+dz*fz;return f>0&&f<5&&Math.abs(dx*fz-dz*fx)<1.6})}
 function toggleCar(){if(driving){if(Math.abs(driving.v)>1)return;const q=driving.g.position;me.g.position.set(q.x+Math.cos(driving.a)*1.8,0,q.z-Math.sin(driving.a)*1.8);collide(me.g.position);me.g.visible=true;driving.v=0;driving=null}
- else{const c=cars.find(c=>!c.police&&c.g.position.distanceTo(me.g.position)<3.8);if(!c)return say('가까운 차가 없어요','차 옆으로 가서 F를 누르거나 타기 버튼을 눌러 주세요.');c.ai=false;c.v=0;driving=c;me.g.visible=false;close()}
- $('#bCar').textContent=driving?'🚶 내리기 (F)':'🚗 타기 (F)'}
+ else{const c=cars.find(c=>!c.police&&c.g.position.distanceTo(me.g.position)<3.8);if(!c)return say('가까운 차가 없어요','차 옆으로 가서 🚗 버튼(PC는 F)을 눌러 주세요.');c.ai=false;c.v=0;driving=c;me.g.visible=false;close()}
+ $('#bCar').textContent=driving?'🚪 내리기 (F)':'🚗 타기 (F)'}
 $('#bCar').onclick=toggleCar;
 function drive(dt,x,y){const c=driving,q=c.g.position,cl=v=>Math.max(-1,Math.min(1,v));
  const gas=cl(-y*1.4),k=t=>1-Math.exp(-t*dt);c.st=(c.st||0)+(cl(x*1.2)-(c.st||0))*k(7); // 핸들은 서서히 돌아감
@@ -307,5 +308,8 @@ function loop(t){const dt=Math.min(.05,(t-prev)/1000);prev=t;const p=me.g.positi
  sun.position.set(p.x+18,30,p.z+12);sun.target.position.copy(p);
  if(t-tick>200){tick=t;radar();showJob()}R.render(S,C);requestAnimationFrame(loop)}
 const size=()=>{R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()};addEventListener('resize',size);size();
+if(matchMedia('(pointer:coarse)').matches){ // 휴대폰: 아이콘만, 단축키 표시 없음
+ for(const b of document.querySelectorAll('#pad button')){const icon=()=>{const t=b.textContent,i=t.split(' ')[0];if(t!==i){b.setAttribute('aria-label',t.replace(/ \(.*\)/,''));b.textContent=i}};new MutationObserver(icon).observe(b,{childList:true});icon()}
+ $('#bJob').textContent='📦 배달 시작'}
 hud();go(places[1]);requestAnimationFrame(loop);
 </script></body></html>
