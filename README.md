@@ -84,7 +84,7 @@ npx wrangler deploy
 ## 📁 파일 구성
 
 ```text
-📦 busan-site
+📦 busan-rpg
 ├── 📄 worker.js            # 요청 분배, /api/config
 ├── 📂 functions/api
 │   └── 📄 places.js        # 카카오 가게·장소 검색
