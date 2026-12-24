@@ -4,7 +4,7 @@
 
 ## 설정
 1. Cloudflare → 프로젝트 → Settings → Variables and Secrets에 `KAKAO_REST_KEY`(Secret, 카카오 REST API 키) 등록
-2. `public/index.html`의 `KAKAO_KEY`에 카카오 JavaScript 키 입력 (미니맵, 전체 지도, 로드뷰용. 비워 두면 간이 레이더 표시)
+2. 같은 곳에 `KAKAO_JS_KEY`(Secret, 카카오 JavaScript 키) 등록 (미니맵, 전체 지도, 로드뷰용. 비워 두면 간이 레이더 표시)
 3. 카카오디벨로퍼스에서 카카오맵 사용 설정 ON, 사이트 도메인 등록
 4. 이전에 쓰던 `DATA_GO_KR_KEY`는 삭제해도 됩니다.
 

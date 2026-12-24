@@ -33,7 +33,6 @@ button{cursor:pointer;font-weight:700}
 <button id="act">💬 말 걸기</button><div id="joy"><i></i></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const KAKAO_KEY=''; // 카카오 JavaScript 키를 넣으면 미니맵·전체 지도·로드뷰가 켜집니다
 const $=s=>document.querySelector(s),T=THREE;
 const places=`서면,35.1578,129.0594,city|부산역,35.1152,129.0414,station|남포동,35.0985,129.0305,market|자갈치시장,35.0967,129.0306,sea|감천문화마을,35.0975,129.0106,village|태종대,35.0595,129.0806,sea|광안리,35.1532,129.1186,sea|해운대,35.1631,129.1604,sea|해동용궁사,35.1884,129.2233,temple|하단,35.1062,128.9668,city|문현,35.147,129.067,city|대연·경성대,35.1366,129.1003,city|이기대,35.127,129.1143,park|센텀시티,35.169,129.13,city|송정,35.1786,129.1996,sea|기장,35.2445,129.2137,market|부산대,35.2315,129.086,city|동래온천장,35.2205,129.086,temple|연산,35.186,129.082,city|덕천·화명,35.21,129.005,park|사상,35.1625,128.989,station|김해공항,35.173,128.9486,station|명지,35.095,128.906,park|다대포,35.049,128.966,sea|송도,35.076,129.017,sea`.split('|').map(s=>{const[n,a,b,bg]=s.split(',');return{n,lat:+a,lng:+b,bg}});
 const store=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
@@ -162,9 +161,9 @@ function book(){const d=$('#book');d.textContent='';$('#talk').style.display='no
  const x=document.createElement('button');x.textContent='닫기';x.onclick=close;d.append(x);d.style.display='block'}
 $('#bBook').onclick=book;
 let mini=null,kakaoOK=false;
-if(KAKAO_KEY){const s=document.createElement('script');s.src=`https://dapi.kakao.com/v2/maps/sdk.js?appkey=${KAKAO_KEY}&autoload=false`;
- s.onload=()=>kakao.maps.load(()=>{kakaoOK=true;const d=$('#mini');d.textContent='';mini=new kakao.maps.Map(d,{center:new kakao.maps.LatLng(region.lat,region.lng),level:2,draggable:false})});document.head.append(s)}
-function full(kind,lat,lng){if(!kakaoOK)return say('카카오 JavaScript 키가 필요해요','index.html의 KAKAO_KEY에 키를 넣고 카카오디벨로퍼스에 사이트 도메인을 등록해 주세요.');
+fetch('/api/config').then(r=>r.json()).then(({kakaoJsKey})=>{if(!kakaoJsKey)return;const s=document.createElement('script');s.src=`https://dapi.kakao.com/v2/maps/sdk.js?appkey=${kakaoJsKey}&autoload=false`;
+ s.onload=()=>kakao.maps.load(()=>{kakaoOK=true;const d=$('#mini');d.textContent='';mini=new kakao.maps.Map(d,{center:new kakao.maps.LatLng(region.lat,region.lng),level:2,draggable:false})});document.head.append(s)}).catch(()=>{});
+function full(kind,lat,lng){if(!kakaoOK)return say('카카오 JavaScript 키가 필요해요','Cloudflare에 KAKAO_JS_KEY를 등록하고 카카오디벨로퍼스에 사이트 도메인을 등록해 주세요.');
  const f=$('#full'),d=f.firstElementChild;f.style.display='block';d.textContent='';const at=new kakao.maps.LatLng(lat,lng);
  if(kind==='road'){const v=new kakao.maps.Roadview(d);new kakao.maps.RoadviewClient().getNearestPanoId(at,80,id=>id?v.setPanoId(id,at):d.textContent='근처에 로드뷰가 없어요')}
  else{const m=new kakao.maps.Map(d,{center:at,level:8});for(const p of places){const mk=new kakao.maps.Marker({map:m,position:new kakao.maps.LatLng(p.lat,p.lng),title:p.n});kakao.maps.event.addListener(mk,'click',()=>{f.style.display='none';go(p)})}}}
