@@ -153,13 +153,13 @@ function drawBuildings(gold){while(meshes.children.length){const m=meshes.childr
   g.setAttribute('position',new T.Float32BufferAttribute(o.p,3));g.setAttribute('normal',new T.Float32BufferAttribute(o.n,3));g.setAttribute('uv',new T.Float32BufferAttribute(o.u,2));
   const m=new T.Mesh(g,i<6?wallMats[i]:roofMat);m.castShadow=m.receiveShadow=true;m.frustumCulled=false;meshes.add(m)})}
 
-// 바닥: 브이월드 배경지도 타일(실제 도로). 못 불러오면 단색 바닥 그대로
-const tiles=new Map(),loader=new T.TextureLoader(),Z=18,N=2**Z;
+// 바닥: 브이월드 항공사진 타일(실제 도로, 글자 없음). 못 불러오면 단색 바닥 그대로
+const tiles=new Map(),loader=new T.TextureLoader(),Z=19,N=2**Z;
 async function paveGround(x,z){const{vworldKey}=await config;if(!vworldKey)return;const my=ticket,[lat,lng]=toLL(x,z),rad=lat*Math.PI/180;
  const tx=Math.floor((lng+180)/360*N),ty=Math.floor((1-Math.log(Math.tan(rad)+1/Math.cos(rad))/Math.PI)/2*N);
  const lngOf=i=>i/N*360-180,latOf=j=>Math.atan(Math.sinh(Math.PI*(1-2*j/N)))*180/Math.PI,keep=new Set();
- for(let i=tx-2;i<=tx+2;i++)for(let j=ty-2;j<=ty+2;j++){const k=i+','+j;keep.add(k);if(tiles.has(k))continue;tiles.set(k,null);
-  loader.load(`https://api.vworld.kr/req/wmts/1.0.0/${vworldKey}/Base/${Z}/${j}/${i}.png`,map=>{if(my!==ticket||!tiles.has(k))return map.dispose();map.anisotropy=8;
+ for(let i=tx-3;i<=tx+3;i++)for(let j=ty-3;j<=ty+3;j++){const k=i+','+j;keep.add(k);if(tiles.has(k))continue;tiles.set(k,null);
+  loader.load(`https://api.vworld.kr/req/wmts/1.0.0/${vworldKey}/Satellite/${Z}/${j}/${i}.jpeg`,map=>{if(my!==ticket||!tiles.has(k))return map.dispose();map.anisotropy=8;
    const[a,c]=toXZ(latOf(j),lngOf(i)),[b,d]=toXZ(latOf(j+1),lngOf(i+1)),m=new T.Mesh(new T.PlaneGeometry(b-a,d-c),new T.MeshLambertMaterial({map}));
    m.rotation.x=-Math.PI/2;m.position.set((a+b)/2,.02,(c+d)/2);m.receiveShadow=true;S.add(m);tiles.set(k,m)})}
  for(const[k,m]of tiles)if(!keep.has(k)){dropTile(m);tiles.delete(k)}}
