@@ -25,20 +25,6 @@ export async function onRequestGet({ env, request }) {
     return json({ place: s ? { name: s.place_name, lat: +s.y, lng: +s.x, url: s.place_url } : null });
   }
 
-  if (p.get('buildings')) { // 주변 좌표 36곳의 건물 이름
-    const list = new Map(), points = [];
-    for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) points.push([lng + (i - 2.5) * 0.00024, lat + (j - 2.5) * 0.0002]);
-    await Promise.all(points.map(async ([x, y]) => {
-      const r = await fetch(`https://dapi.kakao.com/v2/local/geo/coord2address.json?x=${x}&y=${y}`, { headers: { Authorization: 'KakaoAK ' + env.KAKAO_REST_KEY } });
-      if (!r.ok) return;
-      const a = (await r.json()).documents[0]?.road_address;
-      if (!a?.building_name) return;
-      const b = list.get(a.address_name) || { name: a.building_name, address: a.address_name, x: 0, y: 0, n: 0 };
-      b.x += x; b.y += y; b.n++; list.set(a.address_name, b);
-    }));
-    return json({ buildings: [...list.values()].map(b => ({ name: b.name, address: b.address, lat: b.y / b.n, lng: b.x / b.n })) });
-  }
-
   const found = new Map();
   let calls = 0;
   const LIMIT = 48; // Workers 요청당 외부 호출 한도(무료 50) 안에서
