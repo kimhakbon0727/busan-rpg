@@ -46,18 +46,18 @@ const store=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){r
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const stamps=new Set(store('busan',[])),rpg=store('busan-rpg',{xp:0,seen:[]}),seen=new Set(rpg.seen);
 
-const R=new T.WebGLRenderer({canvas:$('#c'),antialias:true});R.setPixelRatio(Math.min(1.5,devicePixelRatio));R.shadowMap.enabled=true;
+const R=new T.WebGLRenderer({canvas:$('#c'),antialias:true});R.setPixelRatio(matchMedia('(pointer:coarse)').matches?Math.min(1.5,devicePixelRatio):Math.max(1.5,Math.min(2,devicePixelRatio))); // PC는 더 선명하게R.shadowMap.enabled=true;
 const S=new T.Scene();S.background=new T.Color('#9fd0f0');S.fog=new T.Fog('#9fd0f0',60,190);
 const C=new T.PerspectiveCamera(55,1,.1,500);
 S.add(new T.HemisphereLight('#dcefff','#6b5a48',.75));
-const sun=new T.DirectionalLight('#ffe8c0',.75);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0008;sun.shadow.normalBias=.05;
+const sun=new T.DirectionalLight('#ffe8c0',.75);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0008;sun.shadow.normalBias=.05;
 Object.assign(sun.shadow.camera,{left:-30,right:30,top:30,bottom:-30});S.add(sun,sun.target);
 const mats={},mat=c=>mats[c]||(mats[c]=new T.MeshLambertMaterial({color:c}));
 function add(p,geo,col,x=0,y=0,z=0){const m=new T.Mesh(geo,typeof col==='string'?mat(col):col);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
 const box=(p,w,h,d,c,x,y,z)=>add(p,new T.BoxGeometry(w,h,d),c,x,y,z);
 const ball=(p,r,c,x,y,z)=>add(p,new T.SphereGeometry(r,14,10),c,x,y,z);
 const tube=(p,a,b,h,c,x,y,z)=>add(p,new T.CylinderGeometry(a,b,h,12),c,x,y,z);
-function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));return new T.CanvasTexture(c)}
+function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));const t=new T.CanvasTexture(c);t.anisotropy=8;return t}
 function label(text,w=6){const t=canvasTex(512,96,g=>{g.fillStyle='#182743';g.fillRect(0,0,512,96);g.strokeStyle='#d9b45b';g.lineWidth=8;g.strokeRect(4,4,504,88);g.fillStyle='#fff';g.font='bold 46px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(text,256,50,480)});
  const s=new T.Sprite(new T.SpriteMaterial({map:t}));s.scale.set(w,w*96/512,1);return s}
 
