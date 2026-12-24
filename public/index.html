@@ -26,14 +26,16 @@ button{cursor:pointer;font-weight:700}
 @media(pointer:coarse){#talk{bottom:calc(160px + env(safe-area-inset-bottom));max-height:32vh}}
 #bMenu{position:fixed;right:8px;top:166px}#btns{top:212px;display:none}
 @media(max-width:520px){#bMenu{top:128px}#btns{top:174px}}
+#pad{position:fixed;right:10px;bottom:calc(24px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,108px);gap:8px;direction:rtl}
+#pad button{position:static;height:56px;padding:4px;font-size:13px;direction:ltr;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 </style></head><body>
 <canvas id="c" aria-label="3D 부산 RPG 화면"></canvas>
 <div class="win" id="stat"><b id="lv"></b><div id="bar"><i></i></div><div id="area"></div><div id="quest"></div><div id="job"></div></div>
 <div class="win" id="mini"><canvas width="150" height="150" style="width:100%;height:100%"></canvas></div>
-<button id="bMenu" aria-expanded="false">☰ 메뉴</button><div id="btns"><button id="bBook">📜 여행 수첩</button><button id="bMap">🗺️ 카카오 지도</button><button id="bRoad">👀 로드뷰</button><button id="bRun">🏃 달리기 (Shift)</button><button id="bCar">🚗 타기 (F)</button><button id="bJob">📦 배달 시작 (B)</button><button id="bHit">👊 주먹 (G)</button></div>
+<button id="bMenu" aria-expanded="false">☰ 메뉴</button><div id="btns"><button id="bBook">📜 여행 수첩</button><button id="bMap">🗺️ 카카오 지도</button><button id="bRoad">👀 로드뷰</button><button id="bJob">📦 배달 시작 (B)</button></div>
 <div class="win" id="talk"></div><div class="win" id="book"></div>
 <div id="full"><div></div><button>닫기</button></div>
-<button id="act">💬 말 걸기</button><div id="joy"><i></i></div>
+<div id="pad"><button id="act">💬 말 걸기</button><button id="bRun">🏃 달리기 (Shift)</button><button id="bCar">🚗 타기 (F)</button><button id="bHit">👊 주먹 (G)</button></div><div id="joy"><i></i></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const $=s=>document.querySelector(s),T=THREE;
