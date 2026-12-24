@@ -23,11 +23,14 @@ button{cursor:pointer;font-weight:700}
 #joy i{position:absolute;left:33px;top:33px;width:50px;height:50px;border-radius:50%;background:#d9b45b}
 @media(pointer:coarse){#joy{display:block}}
 @media(max-width:520px){#stat{width:185px;font-size:12px}#mini{width:112px;height:112px}#btns{top:128px}#btns button{padding:6px 8px;font-size:12px}}
+@media(pointer:coarse){#talk{bottom:calc(160px + env(safe-area-inset-bottom));max-height:32vh}}
+#bMenu{position:fixed;right:8px;top:166px}#btns{top:212px;display:none}
+@media(max-width:520px){#bMenu{top:128px}#btns{top:174px}}
 </style></head><body>
 <canvas id="c" aria-label="3D 부산 RPG 화면"></canvas>
 <div class="win" id="stat"><b id="lv"></b><div id="bar"><i></i></div><div id="area"></div><div id="quest"></div><div id="job"></div></div>
 <div class="win" id="mini"><canvas width="150" height="150" style="width:100%;height:100%"></canvas></div>
-<div id="btns"><button id="bBook">📜 여행 수첩</button><button id="bMap">🗺️ 카카오 지도</button><button id="bRoad">👀 로드뷰</button><button id="bRun">🏃 달리기</button><button id="bCar">🚗 타기 (F)</button><button id="bJob">📦 배달 시작</button><button id="bHit">👊 주먹 (G)</button></div>
+<button id="bMenu" aria-expanded="false">☰ 메뉴</button><div id="btns"><button id="bBook">📜 여행 수첩</button><button id="bMap">🗺️ 카카오 지도</button><button id="bRoad">👀 로드뷰</button><button id="bRun">🏃 달리기 (Shift)</button><button id="bCar">🚗 타기 (F)</button><button id="bJob">📦 배달 시작 (B)</button><button id="bHit">👊 주먹 (G)</button></div>
 <div class="win" id="talk"></div><div class="win" id="book"></div>
 <div id="full"><div></div><button>닫기</button></div>
 <button id="act">💬 말 걸기</button><div id="joy"><i></i></div>
@@ -140,7 +143,7 @@ function newQuest(){const have=new Set([...cells.values()].flatMap(c=>c.list.map
  if(!want.length){$('#quest').textContent='이 근처에서는 맡을 의뢰가 없어요';return}
  quest={want,done:new Set()};showQuest()}
 const showQuest=()=>{$('#quest').textContent='의뢰: '+quest.want.map(([c,n])=>(quest.done.has(c)?'✅':'⬜')+n).join(' ')};
-function say(title,text,choices=[]){const t=$('#talk');t.textContent='';const h=document.createElement('b');h.textContent=title;const p=document.createElement('div');p.textContent=text;t.append(h,p);
+let hide;function say(title,text,choices=[]){const t=$('#talk');clearTimeout(hide);if(!choices.length)hide=setTimeout(()=>t.style.display='none',4000);t.textContent='';const h=document.createElement('b');h.textContent=title;const p=document.createElement('div');p.textContent=text;t.append(h,p);
  for(const[n,f]of[...choices,['닫기',close]]){const b=document.createElement('button');b.textContent=n;b.onclick=f;t.append(b)}t.style.display='block'}
 function close(){$('#talk').style.display=$('#book').style.display='none'}
 function visit(s,c){if(!seen.has(s.url)){seen.add(s.url);gain(5)}
@@ -206,6 +209,9 @@ function knock(h){if(h===guide||h.down>0)return;h.down=5;h.g.rotation.x=-Math.PI
 function punch(){if(driving||punchT>0)return;punchT=.3;const p=me.g.position,fx=Math.sin(me.g.rotation.y),fz=Math.cos(me.g.rotation.y);
  for(const h of npcs){const dx=h.g.position.x-p.x,dz=h.g.position.z-p.z;if(Math.hypot(dx,dz)<1.8&&dx*fx+dz*fz>0)knock(h)}}
 $('#bHit').onclick=punch;
+const menu=open=>{$('#btns').style.display=open?'flex':'none';$('#bMenu').textContent=open?'✕ 닫기':'☰ 메뉴';$('#bMenu').setAttribute('aria-expanded',open)};
+$('#bMenu').onclick=()=>menu($('#btns').style.display!=='flex');
+$('#btns').addEventListener('click',()=>menu(false));
 const road=v=>(Math.round(v/CELL-.5)+.5)*CELL;
 function chase(dt){const p=me.g.position;
  if(driving&&Math.abs(driving.v)>4)for(const h of npcs)if(h.g.position.distanceTo(driving.g.position)<2.2)knock(h);
@@ -239,9 +245,9 @@ function updateJob(dt){goal.visible=!!job;if(!job)return;const c=job.got?job.to:
 
 // ---------- 조작 ----------
 let keys={},yaw=0,pitch=.32,dist=6,runOn=false,joyV=[0,0],drag=new Map();
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;keys[e.code]=1;if(e.code==='KeyE'&&!driving)act();if(e.code==='KeyF')toggleCar();if(e.code==='KeyG')punch();if(e.code==='Space')e.preventDefault();if(e.code==='Escape')close();if(e.code.startsWith('Arrow'))e.preventDefault()});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;keys[e.code]=1;if(e.code==='KeyE'&&!driving)act();if(e.code==='KeyF')toggleCar();if(e.code==='KeyG')punch();if(e.code==='KeyB'&&!e.repeat)startJob();if(e.code==='Space')e.preventDefault();if(e.code==='Escape')close();if(e.code.startsWith('Arrow'))e.preventDefault()});
 addEventListener('keyup',e=>delete keys[e.code]);addEventListener('blur',()=>keys={});
-$('#bRun').onclick=e=>{runOn=!runOn;e.target.textContent=runOn?'🚶 걷기':'🏃 달리기'};
+$('#bRun').onclick=e=>{runOn=!runOn;e.target.textContent=runOn?'🚶 걷기 (Shift)':'🏃 달리기 (Shift)'};
 const cv=$('#c');cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);drag.set(e.pointerId,[e.clientX,e.clientY])};
 cv.onpointermove=e=>{const o=drag.get(e.pointerId);if(!o)return;const n=[e.clientX,e.clientY];
  if(drag.size===2){const b=[...drag].find(([id])=>id!==e.pointerId)[1];dist*=Math.hypot(o[0]-b[0],o[1]-b[1])/Math.max(1,Math.hypot(n[0]-b[0],n[1]-b[1]))}
