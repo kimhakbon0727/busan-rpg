@@ -1,11 +1,19 @@
 // 카카오 로컬 API: 지도 주변 가게. 인증키는 Secret KAKAO_REST_KEY. 결과는 저장하지 않고 실시간으로만 전달합니다.
-const CATS = ['FD6', 'CE7', 'CS2', 'PM9', 'HP8']; // 음식점, 카페, 편의점, 약국, 병원
+const CATS = ['AT4', 'SW8', 'CS2', 'PM9', 'HP8', 'CE7', 'FD6']; // 호출 한도가 있어 적은 업종부터
 
 export async function onRequestGet({ env, request }) {
   const json = (body, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
   if (!env.KAKAO_REST_KEY) return json({ error: '카카오 키가 설정되지 않았습니다.' }, 500);
-  const p = new URL(request.url).searchParams, lat = +p.get('lat'), lng = +p.get('lng');
+  const p = new URL(request.url).searchParams;
+  const find = p.get('search'); // 부산 전체 장소 검색
+  if (find) {
+    const q = new URLSearchParams({ query: '부산 ' + find.slice(0, 50), rect: '128.7,34.8,129.4,35.5', size: 8 });
+    const r = await fetch('https://dapi.kakao.com/v2/local/search/keyword.json?' + q, { headers: { Authorization: 'KakaoAK ' + env.KAKAO_REST_KEY } });
+    if (!r.ok) return json({ error: `카카오 API 오류 (${r.status})` }, 502);
+    return json({ places: (await r.json()).documents.map(s => ({ name: s.place_name, address: s.address_name, lat: +s.y, lng: +s.x })) });
+  }
+  const lat = +p.get('lat'), lng = +p.get('lng');
   if (!(lat > 34.8 && lat < 35.5 && lng > 128.7 && lng < 129.4)) return json({ error: '부산 밖의 좌표' }, 400);
 
   const name = p.get('q'); // 장소 이름 하나의 위치 찾기
@@ -27,7 +35,7 @@ export async function onRequestGet({ env, request }) {
       const r = await fetch('https://dapi.kakao.com/v2/local/search/category.json?' + q, { headers: { Authorization: 'KakaoAK ' + env.KAKAO_REST_KEY } });
       const d = await r.json();
       if (!r.ok) throw new Error(`카카오 API 오류 (${r.status}) ${d.message || d.msg || ''}`);
-      for (const s of d.documents) found.set(s.id, { name: s.place_name, type: s.category_name.split(' > ').pop(), address: s.road_address_name || s.address_name, lat: +s.y, lng: +s.x, url: s.place_url });
+      for (const s of d.documents) found.set(s.id, { name: s.place_name, type: s.category_name.split(' > ').pop(), address: s.road_address_name || s.address_name, lat: +s.y, lng: +s.x, url: s.place_url, cat: code });
       // 45곳이 넘으면 구역을 넷으로 나눠 다시 검색
       if (page === 1 && d.meta.total_count > 45 && depth < 2) {
         const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
