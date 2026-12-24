@@ -42,7 +42,7 @@ const store=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){r
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const stamps=new Set(store('busan',[])),rpg=store('busan-rpg',{xp:0,seen:[]}),seen=new Set(rpg.seen);
 
-const R=new T.WebGLRenderer({canvas:$('#c'),antialias:true});R.setPixelRatio(Math.min(2,devicePixelRatio));R.shadowMap.enabled=true;
+const R=new T.WebGLRenderer({canvas:$('#c'),antialias:true});R.setPixelRatio(Math.min(1.5,devicePixelRatio));R.shadowMap.enabled=true;
 const S=new T.Scene();S.background=new T.Color('#9fd0f0');S.fog=new T.Fog('#9fd0f0',60,190);
 const C=new T.PerspectiveCamera(55,1,.1,500);
 S.add(new T.HemisphereLight('#dcefff','#6b5a48',.75));
@@ -194,14 +194,19 @@ function toggleCar(){if(driving){if(Math.abs(driving.v)>1)return;const q=driving
  else{const c=cars.find(c=>!c.police&&c.g.position.distanceTo(me.g.position)<3.8);if(!c)return say('가까운 차가 없어요','차 옆으로 가서 F를 누르거나 타기 버튼을 눌러 주세요.');c.ai=false;c.v=0;driving=c;me.g.visible=false;close()}
  $('#bCar').textContent=driving?'🚶 내리기 (F)':'🚗 타기 (F)'}
 $('#bCar').onclick=toggleCar;
-function drive(dt,x,y){const c=driving,q=c.g.position,gas=-y;
- c.v+=gas*(gas*c.v<0?22:9)*dt;c.v*=Math.pow(keys.Space?.05:Math.abs(gas)>.1?.8:.35,dt);c.v=Math.max(-5,Math.min(16,c.v));
- if(c.v&&blocked(c,Math.sign(c.v)))c.v=0;
- c.a-=x*dt*2.2*Math.max(-1,Math.min(1,c.v/5));
- const ox=q.x,oz=q.z;q.x+=Math.sin(c.a)*c.v*dt;q.z+=Math.cos(c.a)*c.v*dt;
- for(const e of[1.5,-1.5]){const fx=Math.sin(c.a)*e,fz=Math.cos(c.a)*e;for(const b of cells.values())if(Math.abs(q.x+fx-b.x)<5.2&&Math.abs(q.z+fz-b.z)<5.2){q.x=ox;q.z=oz;c.v*=-.2}}
+function drive(dt,x,y){const c=driving,q=c.g.position,cl=v=>Math.max(-1,Math.min(1,v));
+ const gas=cl(-y*1.4),k=t=>1-Math.exp(-t*dt);c.st=(c.st||0)+(cl(x*1.2)-(c.st||0))*k(7); // 핸들은 서서히 돌아감
+ if(keys.Space)c.v-=c.v*k(5);
+ else if(Math.abs(gas)<.1)c.v-=c.v*k(.7); // 손을 떼면 미끄러지듯 감속
+ else if(gas*c.v<0)c.v+=gas*18*dt;
+ else c.v+=((gas>0?16:-6)*Math.abs(gas)-c.v)*k(.9);
+ if(c.v&&blocked(c,Math.sign(c.v)))c.v-=c.v*k(9);
+ c.a-=c.st*dt*2.1*cl(c.v/3)/(1+Math.abs(c.v)/30);
+ const hit=(px,pz)=>[1.5,-1.5].some(e=>{const fx=px+Math.sin(c.a)*e,fz=pz+Math.cos(c.a)*e;for(const b of cells.values())if(Math.abs(fx-b.x)<5.1&&Math.abs(fz-b.z)<5.1)return true});
+ const nx=q.x+Math.sin(c.a)*c.v*dt,nz=q.z+Math.cos(c.a)*c.v*dt;
+ if(!hit(nx,nz))q.set(nx,0,nz);else{c.v-=c.v*k(2.5);if(!hit(nx,q.z))q.x=nx;else if(!hit(q.x,nz))q.z=nz;else c.v*=-.2}
  c.g.rotation.y=c.a;for(const w of c.wheels)w.rotateY(c.v*dt/.38);me.g.position.copy(q);me.g.rotation.y=c.a;
- if(!drag.size&&Math.abs(c.v)>1){const t=c.a+Math.PI;yaw+=Math.atan2(Math.sin(t-yaw),Math.cos(t-yaw))*Math.min(1,dt*3)}}
+ if(!drag.size&&Math.abs(c.v)>.5){const t=c.a+(c.v<-2?0:Math.PI);yaw+=Math.atan2(Math.sin(t-yaw),Math.cos(t-yaw))*k(2.5)}}
 function traffic(dt){for(const c of cars){if(!c.ai)continue;const q=c.g.position;c.v=blocked(c,1)?0:6;q[c.axis]+=c.dir*c.v*dt;if(Math.abs(q[c.axis])>70)q[c.axis]=-70*c.dir;for(const w of c.wheels)w.rotateY(c.v*dt/.38)}}
 
 // ---------- 주먹, 충돌, 수배 ----------
